@@ -33,6 +33,15 @@ uvicorn app.main:app --reload --port 8000
 - Health: `http://localhost:8000/api/v1/health`
 - Swagger: `http://localhost:8000/docs`
 
+## Phase 2 tool endpoints
+
+- `POST /api/v1/tools/match-squads`
+- `POST /api/v1/tools/player-stats`
+- `POST /api/v1/tools/search-form`
+- `POST /api/v1/tools/pitch-report`
+
+These endpoints receive structured JSON from Node.js. They do not connect to MySQL.
+
 ## Test
 
 ```powershell

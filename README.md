@@ -92,6 +92,40 @@ All successful responses use:
 
 Postman testing: create a GET collection for the five endpoints above. The match ID is returned by `GET /api/matches`; the backend does not hardcode it.
 
+## Phase 2 Python integration
+
+Python FastAPI is an independent tool-processing service. Node.js remains the MySQL owner and Angular-facing backend.
+
+```text
+Angular -> Node.js -> MySQL
+                 -> Python FastAPI
+                 -> Node.js -> Angular
+```
+
+Start all applications:
+
+```powershell
+cd ai-backend
+.venv\Scripts\Activate.ps1
+uvicorn app.main:app --reload --port 8000
+```
+
+In a second terminal:
+
+```powershell
+cd backend
+npm start
+```
+
+In a third terminal:
+
+```powershell
+cd frontend
+npm start
+```
+
+Set `PYTHON_AI_BASE_URL=http://127.0.0.1:8000` in `backend/.env`. If Python is unavailable, Node.js returns HTTP 503 with `Python AI service is unavailable`.
+
 ## Request flow
 
 Angular button handlers call `ApiService`, which uses `HttpClient` and RxJS. Express routes select a controller, controllers call services, and services execute parameterized MySQL joins through `mysql2/promise`. A centralized middleware function handles missing routes and server errors.
