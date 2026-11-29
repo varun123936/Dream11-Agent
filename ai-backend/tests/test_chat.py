@@ -1,5 +1,7 @@
+import httpx
 import pytest
 from fastapi.testclient import TestClient
+from groq import APIStatusError
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 
 from app.api.schemas.chat_schemas import ChatRequest
@@ -72,7 +74,15 @@ class FakeBoundModel:
 
 class FakeChatModel:
     def bind_tools(self, tools: list[object]) -> FakeBoundModel:
-        assert any(getattr(tool, "name", "") == "get_player_stats" for tool in tools)
+        assert {
+            getattr(tool, "name", "")
+            for tool in tools
+        } == {
+            "get_match_squads",
+            "get_player_stats",
+            "search_form",
+            "get_pitch_report",
+        }
         return FakeBoundModel()
 
 
@@ -84,6 +94,55 @@ async def test_chat_agent_calls_stats_tool_and_returns_evidence_metadata() -> No
     assert result.tools_used == ["get_player_stats"]
     assert result.data_types == ["DEMO"]
     assert "520 runs" in result.answer
+
+
+class ToolUseFailureModel:
+    def bind_tools(self, tools: list[object]) -> "ToolUseFailureModel":
+        assert len(tools) == 4
+        return self
+
+    async def ainvoke(self, messages: list[BaseMessage]) -> AIMessage:
+        evidence_messages = [
+            message.content
+            for message in messages
+            if isinstance(message, HumanMessage)
+            and isinstance(message.content, str)
+            and "existing evidence tools have already been run" in message.content
+        ]
+        if not evidence_messages:
+            response = httpx.Response(
+                400,
+                json={"error": {"code": "tool_use_failed"}},
+                request=httpx.Request("POST", "https://api.groq.com"),
+            )
+            raise APIStatusError(
+                "Groq could not parse the generated tool call",
+                response=response,
+                body={"error": {"code": "tool_use_failed"}},
+            )
+
+        evidence_text = evidence_messages[0]
+        assert all(name in evidence_text for name in {
+            "get_match_squads",
+            "get_player_stats",
+            "search_form",
+            "get_pitch_report",
+        })
+        assert "Virat Kohli" in evidence_text
+        return AIMessage(content="The answer is based on the supplied match evidence.")
+
+
+@pytest.mark.asyncio
+async def test_chat_reuses_existing_tools_when_groq_tool_call_fails() -> None:
+    result = await answer_chat(build_request(), model=ToolUseFailureModel())
+
+    assert result.answer == "The answer is based on the supplied match evidence."
+    assert set(result.tools_used) == {
+        "get_match_squads",
+        "get_player_stats",
+        "search_form",
+        "get_pitch_report",
+    }
 
 
 def test_chat_endpoint_returns_safe_error_when_key_missing(monkeypatch) -> None:

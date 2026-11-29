@@ -58,7 +58,13 @@ $env:GROQ_API_KEY = "<your-fresh-groq-key>"
 ```
 
 Conversation history is sent by the client on each request; the Python service does not store
-conversation state. Complete fantasy-team generation remains out of scope for this phase.
+conversation state.
+
+When asked for a provisional fantasy XI, the chat assistant uses the existing squad and
+player-stat evidence tools and composes its answer from those results. It is instructed to
+use only returned players, follow the suggested role/team composition bounds, and explain
+that fantasy credits are missing and credit-limit validity has not been checked. DEMO data
+is illustrative, not verified match information.
 
 ## Test
 

@@ -135,8 +135,16 @@ tools and formulate an answer. Node.js remains the Angular-facing API and databa
 
 Configure `GROQ_MODEL=openai/gpt-oss-20b` and `GROQ_API_KEY` in `ai-backend/.env` (created
 locally from `ai-backend/.env.example`) or the Python process environment. Never commit a key.
-Conversation history is client-supplied and not persisted by the Python service. Full team
-generation is not part of this phase.
+Conversation history is client-supplied and not persisted by the Python service.
+
+### Provisional team suggestions in chat
+
+Ask the chat assistant to suggest an XI. It uses the existing squad and player-stat evidence
+tools, then composes a provisional team from their results. The prompt requests 1-4
+wicketkeepers, 3-6 batters, 1-4 all-rounders, 3-6 bowlers, and no more than 7 players from
+either side; the response must use only supplied player records. Fantasy credits are missing
+from the seed data, so suggestions are not validated against a credit limit. DEMO statistics
+are illustrative, not verified match data or guaranteed predictions.
 
 ## Request flow
 
