@@ -1,0 +1,97 @@
+# Dream11 Genie - Phase 1
+
+A beginner-friendly Angular 18 + Node.js + Express + MySQL application for the RCB vs GT IPL 2026 Final.
+
+## Architecture
+
+```text
+Angular 18
+  -> HttpClient / REST
+Node.js Express API
+  -> mysql2/promise connection pool
+MySQL dream11_genie database
+```
+
+## Folder structure
+
+```text
+backend/
+  src/
+    config/db.js
+    controllers/
+    middleware/error.middleware.js
+    routes/
+    services/
+    app.js
+    server.js
+database/dream11_genie.sql
+frontend/src/app/
+  api.service.ts
+  models.ts
+  app.component.ts/html/css
+```
+
+## Setup
+
+1. Install MySQL 8 and start the MySQL service.
+2. Create and seed the database:
+
+```powershell
+mysql -u root -p < "database/dream11_genie.sql"
+```
+
+If using MySQL Workbench, open `database/dream11_genie.sql` and execute it.
+
+3. Update `backend/.env` with your MySQL username and password.
+4. Install and start the API:
+
+```powershell
+cd backend
+npm install
+npm start
+```
+
+The API starts at `http://localhost:3000`.
+
+5. Start Angular:
+
+```powershell
+cd frontend
+npm install
+npm start
+```
+
+Open `http://localhost:4200`.
+
+## API endpoints
+
+| Method | Endpoint | Response |
+|---|---|---|
+| GET | `/api/matches` | Matches with teams |
+| GET | `/api/matches/:matchId/squads` | RCB and GT squads |
+| GET | `/api/matches/:matchId/player-stats` | Demo player statistics |
+| GET | `/api/matches/:matchId/scouting-notes` | Demo scouting observations |
+| GET | `/api/matches/:matchId/pitch-report` | Demo Ahmedabad pitch report |
+
+Example:
+
+```text
+GET http://localhost:3000/api/matches
+GET http://localhost:3000/api/matches/1/squads
+```
+
+All successful responses use:
+
+```json
+{
+  "success": true,
+  "message": "Player statistics retrieved successfully",
+  "data": []
+}
+```
+
+Postman testing: create a GET collection for the five endpoints above. The match ID is returned by `GET /api/matches`; the backend does not hardcode it.
+
+## Request flow
+
+Angular button handlers call `ApiService`, which uses `HttpClient` and RxJS. Express routes select a controller, controllers call services, and services execute parameterized MySQL joins through `mysql2/promise`. A centralized middleware function handles missing routes and server errors.
