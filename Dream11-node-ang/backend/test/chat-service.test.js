@@ -139,7 +139,7 @@ test('LangGraph runs a selected tool before returning the final answer', async (
   assert.ok(result.messages.some(message => message.name === 'get_player_stats'));
 });
 
-test('retries Groq tool_use_failed using locally gathered evidence without tool calling', async t => {
+test('retries provider tool_use_failed using locally gathered evidence without tool calling', async t => {
   stubMatchDatabase(t);
 
   let finalModelCalls = 0;

@@ -1,6 +1,7 @@
 const { AIMessage, HumanMessage, SystemMessage } = require('@langchain/core/messages');
 const { tool } = require('@langchain/core/tools');
 const { ChatGroq } = require('@langchain/groq');
+const { ChatGoogleGenerativeAI } = require('@langchain/google-genai');
 const { END, MessagesAnnotation, START, StateGraph } = require('@langchain/langgraph');
 const { ToolNode } = require('@langchain/langgraph/prebuilt');
 const { z } = require('zod');
@@ -31,28 +32,48 @@ clearly identify DEMO evidence.
 For questions outside this match, explain that you can only assist with the supplied match data.`;
 
 class ChatConfigurationError extends Error {
-  constructor() {
-    super('GROQ_API_KEY is not configured');
+  constructor(message) {
+    super(message);
     this.status = 503;
   }
 }
 
 class ChatProviderError extends Error {
   constructor(cause) {
-    super('The Groq chat request could not be completed', { cause });
+    super('The AI provider request could not be completed', { cause });
     this.status = 502;
   }
 }
 
 function createChatModel() {
-  if (!process.env.GROQ_API_KEY) throw new ChatConfigurationError();
-  return new ChatGroq({
-    model: process.env.GROQ_MODEL || 'openai/gpt-oss-20b',
-    apiKey: process.env.GROQ_API_KEY,
-    temperature: 0.1,
-    timeout: 30000,
-    maxRetries: 2
-  });
+  const provider = (process.env.AI_PROVIDER || 'groq').trim().toLowerCase();
+
+  if (provider === 'groq') {
+    if (!process.env.GROQ_API_KEY) {
+      throw new ChatConfigurationError('GROQ_API_KEY is required when AI_PROVIDER=groq');
+    }
+    return new ChatGroq({
+      model: process.env.GROQ_MODEL || 'openai/gpt-oss-20b',
+      apiKey: process.env.GROQ_API_KEY,
+      temperature: 0.1,
+      timeout: 30000,
+      maxRetries: 2
+    });
+  }
+
+  if (provider === 'gemini') {
+    if (!process.env.GEMINI_API_KEY) {
+      throw new ChatConfigurationError('GEMINI_API_KEY is required when AI_PROVIDER=gemini');
+    }
+    return new ChatGoogleGenerativeAI({
+      model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+      apiKey: process.env.GEMINI_API_KEY,
+      temperature: 0.1,
+      maxRetries: 2
+    });
+  }
+
+  throw new ChatConfigurationError('AI_PROVIDER must be either "groq" or "gemini"');
 }
 
 async function loadMatchContext(matchId) {
@@ -75,30 +96,34 @@ async function loadMatchContext(matchId) {
 function buildChatTools(matchId, context) {
   const schema = z.object({});
   return [
-    tool(async () => JSON.stringify(
-      cricketTools.formatMatchSquads(context.match, context.squads)
-    ), {
+    tool(async () => {
+      console.info('[Dream11 Genie] Tool called: get_match_squads');
+      return JSON.stringify(cricketTools.formatMatchSquads(context.match, context.squads));
+    }, {
       name: 'get_match_squads',
       description: 'Retrieve the supplied match details, team squads, roles and availability.',
       schema
     }),
-    tool(async () => JSON.stringify(
-      cricketTools.formatPlayerStats(matchId, context.playerStats)
-    ), {
+    tool(async () => {
+      console.info('[Dream11 Genie] Tool called: get_player_stats');
+      return JSON.stringify(cricketTools.formatPlayerStats(matchId, context.playerStats));
+    }, {
       name: 'get_player_stats',
       description: 'Retrieve supplied player performance statistics and recent fantasy points.',
       schema
     }),
-    tool(async () => JSON.stringify(
-      cricketTools.formatSearchForm(matchId, context.scoutingNotes)
-    ), {
+    tool(async () => {
+      console.info('[Dream11 Genie] Tool called: search_form');
+      return JSON.stringify(cricketTools.formatSearchForm(matchId, context.scoutingNotes));
+    }, {
       name: 'search_form',
       description: 'Retrieve supplied scouting and form notes, including source and demo labels.',
       schema
     }),
-    tool(async () => JSON.stringify(
-      cricketTools.formatPitchReport(matchId, context.pitchReport)
-    ), {
+    tool(async () => {
+      console.info('[Dream11 Genie] Tool called: get_pitch_report');
+      return JSON.stringify(cricketTools.formatPitchReport(matchId, context.pitchReport));
+    }, {
       name: 'get_pitch_report',
       description: 'Retrieve the supplied pitch report, or report that none was supplied.',
       schema
@@ -178,7 +203,7 @@ function addDemoWarning(answer, dataTypes) {
   return `${answer}\n\nDEMO data warning: The supplied evidence is illustrative and is not verified match information.`;
 }
 
-function isGroqToolUseFailure(error) {
+function isToolCallValidationFailure(error) {
   const pending = [error];
   const visited = new Set();
 
@@ -188,6 +213,9 @@ function isGroqToolUseFailure(error) {
     visited.add(current);
 
     if (current.code === 'tool_use_failed') return true;
+    if (current.code === 'INVALID_ARGUMENT' && /\b(tool|function call)\b/i.test(current.message || '')) {
+      return true;
+    }
     if (current.status === 400 && /\btool_use_failed\b/.test(current.message || '')) {
       return true;
     }
@@ -259,9 +287,9 @@ async function answerChat(request, model) {
       answer = getMessageText(messages[messages.length - 1]?.content);
       toolsUsed = getToolsUsed(messages);
     } catch (error) {
-      if (!isGroqToolUseFailure(error)) throw error;
+      if (!isToolCallValidationFailure(error)) throw error;
 
-      console.warn('Groq rejected a generated tool call; retrying with gathered match evidence.');
+      console.warn('AI provider rejected a generated tool call; retrying with gathered match evidence.');
       const result = await answerWithEvidenceFallback(chatModel, request, tools);
       answer = result.answer;
       toolsUsed = result.toolsUsed;
@@ -289,7 +317,7 @@ module.exports = {
   buildChatGraph,
   getDataTypes,
   addDemoWarning,
-  isGroqToolUseFailure,
+  isToolCallValidationFailure,
   isFantasyTeamRequest,
   ChatConfigurationError,
   ChatProviderError

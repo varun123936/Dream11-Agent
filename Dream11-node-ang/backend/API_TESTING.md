@@ -16,8 +16,31 @@ and seeded from `database/dream11_genie.sql`.
    is changed in `.env`.
 3. Ensure `.env` has the correct MySQL connection settings, especially `DB_PASSWORD`.
    Do not share or commit `.env`.
-4. To use the chat endpoint, configure `GROQ_API_KEY` in `.env`. The key is never
-   returned by the API.
+4. Choose `AI_PROVIDER=groq` or `AI_PROVIDER=gemini` in `.env`, then set the
+   matching `GROQ_API_KEY` or `GEMINI_API_KEY`. The provider key is never returned
+   by the API. Restart the backend after changing provider settings.
+
+### Switch between Groq and Gemini
+
+The chat model provider is selected when the backend starts. To use Groq, set:
+
+```env
+AI_PROVIDER=groq
+GROQ_MODEL=openai/gpt-oss-20b
+GROQ_API_KEY=your-groq-key
+```
+
+To switch to Gemini, set:
+
+```env
+AI_PROVIDER=gemini
+GEMINI_MODEL=gemini-2.5-flash
+GEMINI_API_KEY=your-gemini-key
+```
+
+Keep both provider keys in `.env` if you want to switch by changing only
+`AI_PROVIDER`. Never commit `.env` or paste real keys into chat. Restart `npm start`
+after changing the selected provider or model.
 
 All successful API responses have this outer shape:
 
@@ -269,11 +292,11 @@ The exact answer and selected tools can vary by question and model response. Whe
 evidence includes DEMO records, the backend ensures the answer includes a warning.
 Conversation history is supplied by the caller and is not stored by the backend.
 
-If Groq rejects a generated tool name (for example, by appending an internal channel
-marker to `get_player_stats`), the backend recognizes the `tool_use_failed` response,
-runs the four evidence tools locally, and retries the answer without asking Groq to
-call tools again. Fantasy XI requests proactively load the squad and player-stat
-evidence first, then ask Groq to compose the answer without tool calling.
+If the selected provider rejects a generated tool call, the backend recognizes a
+tool-validation failure, runs the evidence tools locally, and retries the answer
+without asking the provider to call tools again. Fantasy XI requests proactively
+load the squad and player-stat evidence first, then ask the provider to compose the
+answer without tool calling.
 
 ## Run requests from PowerShell
 
@@ -306,16 +329,16 @@ Invoke-RestMethod "$base/api/ai/chat" -Method Post -ContentType "application/jso
 |---|---|
 | `400` | The chat request fields are invalid or missing. |
 | `404` | The match, pitch report, or API route was not found. |
-| `502` | The Groq request failed. |
-| `503` | `GROQ_API_KEY` is not configured. |
+| `502` | The selected AI provider request failed. |
+| `503` | The selected provider key is missing or `AI_PROVIDER` is invalid. |
 | `500` | A database or unexpected server error occurred. Check the backend terminal. |
 
 ## Backend file purposes
 
 | File | Purpose in simple English |
 |---|---|
-| `.env` | Private local database, server, and Groq settings. Keep it out of Git and do not share its values. |
-| `.env.example` | Shows which environment variables must be configured, without real credentials. |
+| `.env` | Private local database, server, and AI provider settings. Keep it out of Git and do not share its values. |
+| `.env.example` | Shows how to select Groq or Gemini and which settings to configure, without real credentials. |
 | `package.json` | Lists backend dependencies and commands such as `npm start` and `npm test`. |
 | `package-lock.json` | Locks the exact dependency versions installed by npm. |
 | `src/server.js` | Loads `.env`, starts Express, and closes the database pool on shutdown. |
@@ -331,7 +354,7 @@ Invoke-RestMethod "$base/api/ai/chat" -Method Post -ContentType "application/jso
 | `src/routes/player.routes.js` | Connects the player-stat URL to its controller. |
 | `src/routes/scouting.routes.js` | Connects the scouting-note URL to its controller. |
 | `src/routes/pitch.routes.js` | Connects the pitch-report URL to its controller. |
-| `src/services/chat.service.js` | Loads match evidence, runs Groq through LangChain/LangGraph, and enforces DEMO warnings. |
+| `src/services/chat.service.js` | Loads match evidence, selects Groq or Gemini through LangChain/LangGraph, and enforces DEMO warnings. |
 | `src/services/match.service.js` | Reads matches and squads from MySQL. |
 | `src/services/player.service.js` | Reads player statistics from MySQL and parses recent fantasy points. |
 | `src/services/scouting.service.js` | Reads scouting notes from MySQL. |
@@ -348,5 +371,5 @@ The `.env` file parsed successfully and the MySQL connection passed. The API smo
 found 1 match, 24 squad records, 24 player-stat records, 12 scouting notes, and a pitch
 report. No `.env` values were copied into this document or terminal output.
 
-The chat flow is covered with a mock model in the automated tests; no live Groq request
-was made during this verification.
+The chat flow is covered with a mock model in the automated tests; no live AI provider
+request was made during this verification.

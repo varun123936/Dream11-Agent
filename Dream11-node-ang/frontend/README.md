@@ -28,6 +28,6 @@ npm run build
 npm test -- --watch=false --browsers=ChromeHeadless
 ```
 
-The backend and its endpoint documentation are in `../backend`. Chat requires a
-valid Groq API key configured in the backend environment. Demo-labelled information
-is illustrative, not verified match data.
+The backend and its endpoint documentation are in `../backend`. Chat requires the
+API key for the provider selected in the backend `.env` file. Demo-labelled
+information is illustrative, not verified match data.
