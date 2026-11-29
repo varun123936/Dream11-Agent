@@ -44,6 +44,54 @@
       <div class="status error">{{ error }}</div>
     }
 
+    <section class="chat-panel" aria-label="Dream11 Genie cricket assistant">
+      <div class="chat-heading">
+        <div>
+          <span>Ask about this match</span>
+          <h2>Cricket Assistant</h2>
+        </div>
+        <span class="chat-badge">AI · RCB vs GT</span>
+      </div>
+      <div class="chat-messages" aria-live="polite">
+        @if (chatMessages.length === 0) {
+          <div class="chat-empty">
+            Ask about player form, compare players, or explore pitch and squad information.
+          </div>
+        }
+        @for (item of chatMessages; track $index) {
+          <article class="chat-message" [class.user-message]="item.role === 'user'">
+            <span class="message-author">{{ item.role === 'user' ? 'You' : 'Dream11 Genie' }}</span>
+            <p>{{ item.content }}</p>
+            @if (item.role === 'assistant' && item.tools_used?.length) {
+              <small>Evidence tools: {{ item.tools_used?.join(', ') }}</small>
+            }
+            @if (item.role === 'assistant' && item.data_types?.includes('DEMO')) {
+              <small class="demo-warning">Some evidence is illustrative demo data, not verified match information.</small>
+            }
+          </article>
+        }
+        @if (chatLoading) {
+          <div class="chat-thinking"><span class="spinner"></span> Checking the available match evidence...</div>
+        }
+      </div>
+      @if (chatError) { <p class="chat-error" role="alert">{{ chatError }}</p> }
+      <form class="chat-form" (ngSubmit)="sendChat()">
+        <textarea
+          name="chatInput"
+          [(ngModel)]="chatInput"
+          [disabled]="chatLoading || !match"
+          maxlength="1000"
+          rows="2"
+          placeholder="e.g. Compare Kohli and Gill using the available data"
+          aria-label="Ask the cricket assistant"
+        ></textarea>
+        <button type="submit" [disabled]="chatLoading || !chatInput.trim() || !match">
+          {{ chatLoading ? 'Thinking…' : 'Ask Genie' }}
+        </button>
+      </form>
+      <p class="chat-footnote">Answers depend on the supplied data and are not guarantees or verified predictions.</p>
+    </section>
+
     @if (activeFeature === 'squads') {
       <section class="result-section">
         <div class="section-heading">

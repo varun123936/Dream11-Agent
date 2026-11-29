@@ -4,6 +4,7 @@ const matchRoutes = require('./routes/match.routes');
 const playerRoutes = require('./routes/player.routes');
 const scoutingRoutes = require('./routes/scouting.routes');
 const pitchRoutes = require('./routes/pitch.routes');
+const aiRoutes = require('./routes/ai.routes');
 const { notFound, errorHandler } = require('./middleware/error.middleware');
 
 const app = express();
@@ -13,6 +14,7 @@ app.use('/api/matches', matchRoutes);
 app.use('/api/matches', playerRoutes);
 app.use('/api/matches', scoutingRoutes);
 app.use('/api/matches', pitchRoutes);
+app.use('/api/ai', aiRoutes);
 app.use(notFound);
 app.use(errorHandler);
 module.exports = app;

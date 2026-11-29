@@ -1,12 +1,21 @@
 import { Component, OnInit } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
+import { FormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
 import { ApiService } from './api.service';
-import { Match, PitchReport, PlayerStat, ScoutingNote, SquadPlayer } from './models';
+import {
+  ChatDisplayMessage,
+  Match,
+  PitchReport,
+  PlayerStat,
+  ScoutingNote,
+  SquadPlayer
+} from './models';
 
 @Component({
   selector: 'app-root',
   standalone: true,
+  imports: [FormsModule],
   templateUrl: './app.component.html',
   styleUrl: './app.component.css'
 })
@@ -20,6 +29,11 @@ export class AppComponent implements OnInit {
   loading = false;
   error = '';
   statsTeam = 'ALL';
+  chatInput = '';
+  chatMessages: ChatDisplayMessage[] = [];
+  chatLoading = false;
+  chatError = '';
+  private readonly conversationId = this.createConversationId();
 
   constructor(private api: ApiService) {}
 
@@ -69,6 +83,45 @@ export class AppComponent implements OnInit {
   loadPitch(): void {
     this.runFeature('pitch', () => this.api.getPitchReport(this.match!.match_id),
       response => this.pitch = response.data);
+  }
+
+  sendChat(): void {
+    const message = this.chatInput.trim();
+    if (!message || !this.match || this.chatLoading) return;
+
+    const history = this.chatMessages.slice(-12).map(item => ({
+      role: item.role,
+      content: item.content
+    }));
+    this.chatMessages.push({ role: 'user', content: message });
+    this.chatInput = '';
+    this.chatError = '';
+    this.chatLoading = true;
+
+    this.api.chat({
+      match_id: this.match.match_id,
+      conversation_id: this.conversationId,
+      message,
+      history
+    }).subscribe({
+      next: response => {
+        this.chatMessages.push({
+          role: 'assistant',
+          content: response.data.answer,
+          tools_used: response.data.tools_used,
+          data_types: response.data.data_types
+        });
+        this.chatLoading = false;
+      },
+      error: (error: HttpErrorResponse) => {
+        this.chatError = error.error?.message || 'The assistant could not answer right now.';
+        this.chatLoading = false;
+      }
+    });
+  }
+
+  private createConversationId(): string {
+    return `chat-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
   }
 
   private runFeature(

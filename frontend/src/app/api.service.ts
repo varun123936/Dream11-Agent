@@ -1,7 +1,15 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import { Match, PitchReport, PlayerStat, ScoutingNote, SquadPlayer } from './models';
+import {
+  ChatReply,
+  ChatRequest,
+  Match,
+  PitchReport,
+  PlayerStat,
+  ScoutingNote,
+  SquadPlayer
+} from './models';
 
 interface ApiResponse<T> {
   success: boolean;
@@ -33,5 +41,9 @@ export class ApiService {
 
   getPitchReport(matchId: number): Observable<ApiResponse<PitchReport>> {
     return this.http.get<ApiResponse<PitchReport>>(`${this.baseUrl}/matches/${matchId}/pitch-report`);
+  }
+
+  chat(request: ChatRequest): Observable<ApiResponse<ChatReply>> {
+    return this.http.post<ApiResponse<ChatReply>>(`${this.baseUrl}/ai/chat`, request);
   }
 }

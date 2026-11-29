@@ -39,8 +39,26 @@ uvicorn app.main:app --reload --port 8000
 - `POST /api/v1/tools/player-stats`
 - `POST /api/v1/tools/search-form`
 - `POST /api/v1/tools/pitch-report`
+- `POST /api/v1/ai/chat`
 
 These endpoints receive structured JSON from Node.js. They do not connect to MySQL.
+
+## Conversational assistant
+
+The chat endpoint uses LangGraph to choose from the four match evidence tools and Groq's
+`openai/gpt-oss-20b` model by default. Change the model with `GROQ_MODEL` if desired.
+The API key is read from `GROQ_API_KEY`; do not commit it or put it in source code.
+
+For local development, create `ai-backend\.env` from `.env.example` and fill in a freshly
+rotated Groq key, or set the variables in the same PowerShell session before starting Uvicorn:
+
+```powershell
+$env:GROQ_MODEL = "openai/gpt-oss-20b"
+$env:GROQ_API_KEY = "<your-fresh-groq-key>"
+```
+
+Conversation history is sent by the client on each request; the Python service does not store
+conversation state. Complete fantasy-team generation remains out of scope for this phase.
 
 ## Test
 

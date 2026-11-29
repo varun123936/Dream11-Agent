@@ -1,12 +1,16 @@
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { of } from 'rxjs';
+import { ApiService } from './api.service';
 import { AppComponent } from './app.component';
 
 describe('AppComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AppComponent],
-      providers: [provideHttpClient()]
+      providers: [{
+        provide: ApiService,
+        useValue: { getMatches: () => of({ success: true, message: 'ok', data: [] }) }
+      }]
     }).compileComponents();
   });
 

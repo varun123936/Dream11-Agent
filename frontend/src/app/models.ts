@@ -63,3 +63,27 @@ export interface PitchReport {
   source_name: string;
   data_type: string;
 }
+
+export interface ChatHistoryMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface ChatRequest {
+  match_id: number;
+  conversation_id: string;
+  message: string;
+  history: ChatHistoryMessage[];
+}
+
+export interface ChatReply {
+  conversation_id: string;
+  answer: string;
+  tools_used: string[];
+  data_types: string[];
+}
+
+export interface ChatDisplayMessage extends ChatHistoryMessage {
+  tools_used?: string[];
+  data_types?: string[];
+}

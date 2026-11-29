@@ -126,6 +126,18 @@ npm start
 
 Set `PYTHON_AI_BASE_URL=http://127.0.0.1:8000` in `backend/.env`. If Python is unavailable, Node.js returns HTTP 503 with `Python AI service is unavailable`.
 
+## Phase 3 conversational assistant
+
+The dashboard includes a match-scoped chat assistant. Angular posts the user's question and
+short conversation history to `POST /api/ai/chat`. Node.js loads match evidence from MySQL
+and sends it to Python. Python uses LangGraph and the Groq model to select relevant evidence
+tools and formulate an answer. Node.js remains the Angular-facing API and database owner.
+
+Configure `GROQ_MODEL=openai/gpt-oss-20b` and `GROQ_API_KEY` in `ai-backend/.env` (created
+locally from `ai-backend/.env.example`) or the Python process environment. Never commit a key.
+Conversation history is client-supplied and not persisted by the Python service. Full team
+generation is not part of this phase.
+
 ## Request flow
 
 Angular button handlers call `ApiService`, which uses `HttpClient` and RxJS. Express routes select a controller, controllers call services, and services execute parameterized MySQL joins through `mysql2/promise`. A centralized middleware function handles missing routes and server errors.
