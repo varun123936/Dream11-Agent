@@ -2,7 +2,8 @@ const db = require('../config/db');
 
 async function getMatches() {
   const [rows] = await db.query(`
-    SELECT m.match_id, m.match_name, m.season, m.match_type, m.match_date,
+    SELECT m.match_id, m.match_name, m.season, m.match_type,
+           DATE_FORMAT(m.match_date, '%Y-%m-%d') AS match_date,
            m.venue, m.status,
            t1.team_code AS team1_code, t1.team_name AS team1_name,
            t2.team_code AS team2_code, t2.team_name AS team2_name
@@ -15,7 +16,8 @@ async function getMatches() {
 
 async function getMatchById(matchId) {
   const [rows] = await db.query(`
-    SELECT m.match_id, m.match_name, m.season, m.match_type, m.match_date,
+    SELECT m.match_id, m.match_name, m.season, m.match_type,
+           DATE_FORMAT(m.match_date, '%Y-%m-%d') AS match_date,
            m.venue, m.status,
            t1.team_code AS team1_code, t1.team_name AS team1_name,
            t2.team_code AS team2_code, t2.team_name AS team2_name

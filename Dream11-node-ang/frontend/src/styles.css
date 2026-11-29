@@ -1,0 +1,156 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #f4f6fb; color: #17203a; font-family: Inter, Arial, sans-serif; }
+button, textarea { font: inherit; }
+button:focus-visible, textarea:focus-visible { outline: 3px solid #9db5ff; outline-offset: 2px; }
+.app-shell { min-height: 100vh; background: #f4f6fb; }
+.match-header { min-height: 150px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px; padding: 24px 5vw; background: #fff; border-bottom: 1px solid #e7eaf2; }
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand-mark { width: 58px; height: 58px; display: grid; place-items: center; border-radius: 16px; background: linear-gradient(135deg,#ea3155,#ffb020); color: #fff; font-weight: 900; letter-spacing: -2px; transform: rotate(-3deg); }
+.brand p { margin: 0; font-size: 20px; font-weight: 800; }
+.brand span { color: #8790a5; font-size: 12px; letter-spacing: .8px; text-transform: uppercase; }
+.match-title { text-align: center; }
+.match-title h1 { margin: 5px 0 8px; font-size: 42px; letter-spacing: -2px; }
+.match-title h1 span { color: #a4aaba; font-size: 26px; font-weight: 400; }
+.match-title p { margin: 0; color: #737d95; font-size: 13px; }
+.match-type { color: #9aa2b5; font-size: 11px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; }
+.rcb { color: #e21e46; }
+.gt { color: #2c5cd7; }
+.team-labels { justify-self: end; display: flex; gap: 8px; }
+.team-badge { padding: 10px 14px; border-radius: 8px; font-size: 12px; font-weight: 900; }
+.rcb-badge { background: #ffeaf0; color: #b71638; }
+.gt-badge { background: #edf2ff; color: #315bc1; }
+.match-loading { color: #64708a; }
+main { max-width: 1180px; margin: auto; padding: 28px 24px 60px; }
+.actions { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; margin-bottom: 22px; }
+.actions button { padding: 16px; border: 0; border-radius: 12px; background: #fff; box-shadow: 0 5px 18px #23305212; color: #17203a; cursor: pointer; font-weight: 800; text-align: left; transition: .2s; }
+.actions button span { display: inline-grid; width: 28px; height: 28px; margin-right: 8px; place-items: center; border-radius: 8px; background: #edf0f7; color: #7c859b; font-size: 11px; }
+.actions button:hover:not(:disabled), .actions button.active { transform: translateY(-2px); background: #17203a; color: #fff; }
+.actions button.active span { background: #e21e46; color: #fff; }
+.actions button:disabled { cursor: not-allowed; opacity: .55; }
+.status { margin-bottom: 16px; padding: 12px 16px; border-radius: 10px; text-align: center; font-weight: 700; }
+.loading { background: #edf3ff; color: #315bc1; }
+.error { background: #fff0f2; color: #bd1736; }
+.spinner { display: inline-block; width: 12px; height: 12px; margin-right: 8px; border: 2px solid #91aaf0; border-top-color: #315bc1; border-radius: 50%; animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.result-section, .chat-panel { margin-bottom: 22px; padding: 24px; border: 1px solid #e8ebf2; border-radius: 16px; background: #fff; box-shadow: 0 8px 30px #23305214; }
+.section-heading, .chat-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 20px; }
+.section-heading > div > span, .chat-heading > div > span { color: #969faf; font-size: 10px; font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase; }
+.section-heading h2, .chat-heading h2 { margin: 4px 0 0; font-size: 22px; }
+.demo-pill { padding: 8px 11px; border-radius: 20px; background: #fff2cf; color: #9d6d00; font-size: 10px; font-weight: 900; letter-spacing: .5px; text-transform: uppercase; }
+.empty { padding: 40px; border-radius: 10px; background: #f8f9fc; color: #929aad; text-align: center; }
+.squad-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.team-panel { overflow: hidden; border: 1px solid #edf0f5; border-top: 4px solid #e21e46; border-radius: 12px; }
+.team-panel.gt-panel { border-top-color: #2c5cd7; }
+.team-panel-header { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: #fff9fa; }
+.gt-panel .team-panel-header { background: #f7f9ff; }
+.team-circle { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; background: #e21e46; color: #fff; font-size: 12px; font-weight: 900; }
+.gt-panel .team-circle { background: #2c5cd7; }
+.team-panel-header h3 { margin: 0; font-size: 15px; }
+.team-panel-header p { margin: 3px 0 0; color: #949bad; font-size: 11px; }
+.player-list { padding: 4px 14px 10px; }
+.player-row { display: flex; align-items: center; padding: 9px 0; border-bottom: 1px solid #f0f2f6; }
+.player-row:last-child { border: 0; }
+.player-avatar { width: 34px; height: 34px; display: grid; flex: 0 0 auto; margin-right: 10px; place-items: center; border-radius: 50%; background: #edf0f6; color: #69728a; font-size: 13px; font-weight: 800; }
+.player-info { display: flex; flex: 1; flex-direction: column; }
+.player-info strong { font-size: 13px; }
+.player-info span { margin-top: 2px; color: #929aad; font-size: 10px; }
+.player-tags { display: flex; gap: 5px; }
+.player-tags span { padding: 5px 7px; border-radius: 5px; background: #edf0f6; color: #69728a; font-size: 9px; font-weight: 800; }
+.player-tags .impact { background: #fff1d6; color: #9d7100; }
+.player-tags .wk { background: #e8efff; color: #315bc1; }
+.filter { display: flex; gap: 5px; }
+.filter button { padding: 7px 10px; border: 1px solid #dde2ed; border-radius: 7px; background: #fff; color: #7d8597; cursor: pointer; font-weight: 800; }
+.filter button.selected { border-color: #17203a; background: #17203a; color: #fff; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th { padding: 10px 8px; background: #f6f7fa; color: #8b94a7; font-size: 9px; letter-spacing: .5px; text-align: left; text-transform: uppercase; }
+td { padding: 12px 8px; border-bottom: 1px solid #edf0f5; white-space: nowrap; }
+td strong, td small { display: block; }
+td small { margin-top: 2px; color: #9aa2b2; font-size: 9px; }
+.team-text { color: #e21e46; font-weight: 900; }
+.gt-text { color: #2c5cd7; }
+.points { display: flex; gap: 4px; }
+.points span { padding: 4px 5px; border-radius: 5px; background: #edf0f6; font-size: 9px; }
+.data-label { padding: 3px 6px; border: 1px solid #e7e9ef; border-radius: 10px; color: #9d7100; font-size: 9px; font-weight: 900; }
+.disclaimer { margin: 14px 0 0; color: #9a7a32; font-size: 11px; text-align: right; }
+.notes-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; }
+.note-card { padding: 16px; border: 1px solid #eeeaf2; border-left: 4px solid #dc9f25; border-radius: 10px; background: #fffdf7; }
+.note-card.bowling { border-left-color: #e21e46; background: #fffafb; }
+.note-card.all-rounder { border-left-color: #2c5cd7; background: #f9fbff; }
+.note-meta { display: flex; justify-content: space-between; gap: 8px; }
+.note-type { color: #9d7100; font-size: 9px; font-weight: 900; letter-spacing: .7px; text-transform: uppercase; }
+.bowling .note-type { color: #e21e46; }
+.all-rounder .note-type { color: #2c5cd7; }
+.note-card h3 { margin: 12px 0 2px; font-size: 15px; }
+.team-name { margin: 0; color: #929aac; font-size: 10px; }
+.note-text { min-height: 65px; color: #5f687d; font-size: 12px; line-height: 1.55; }
+.note-card small { color: #888; font-size: 10px; }
+.pitch-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.pitch-summary { padding: 24px; border-radius: 12px; background: linear-gradient(135deg,#17203a,#303b61); color: #fff; }
+.weather-icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: #f2c45d; color: #17203a; font-size: 24px; }
+.pitch-summary h3 { margin: 18px 0 8px; }
+.pitch-summary p { color: #ccd2e2; font-size: 13px; line-height: 1.6; }
+.score-box { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 22px; padding: 12px 14px; border-radius: 9px; background: #ffffff14; }
+.score-box span { color: #bdc5d8; font-size: 11px; }
+.score-box strong { color: #f2c45d; font-size: 20px; }
+.pitch-factors { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.factor-card { display: flex; flex-direction: column; justify-content: center; padding: 16px; border-radius: 10px; background: #f6f7fa; }
+.factor-card span { color: #969faf; font-size: 10px; text-transform: uppercase; }
+.factor-card strong { margin-top: 7px; color: #269276; font-size: 16px; }
+.factor-card strong.low { color: #e3a322; }
+.source-card { grid-column: span 2; }
+.source-card strong { color: #4f5870; font-size: 12px; }
+.chat-panel { padding: 22px; }
+.chat-heading { margin-bottom: 12px; }
+.chat-heading h2 { font-size: 21px; }
+.chat-badge { padding: 7px 10px; border-radius: 15px; background: #edf2ff; color: #315bc1; font-size: 10px; font-weight: 800; }
+.suggestions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.suggestions button { padding: 7px 10px; border: 1px solid #dfe4ef; border-radius: 18px; background: #fff; color: #53617e; cursor: pointer; font-size: 11px; font-weight: 700; }
+.suggestions button:hover:not(:disabled) { border-color: #b9c9f5; background: #f5f7ff; }
+.suggestions button:disabled { cursor: not-allowed; opacity: .5; }
+.chat-messages { display: flex; min-height: 130px; max-height: 360px; flex-direction: column; gap: 10px; overflow-y: auto; padding: 12px; border-radius: 10px; background: #f7f8fb; }
+.chat-empty { padding: 15px; color: #828ba0; font-size: 13px; }
+.chat-message { max-width: 85%; align-self: flex-start; padding: 11px 13px; border: 1px solid #e7eaf1; border-radius: 10px; background: #fff; }
+.chat-message.user-message { align-self: flex-end; border-color: #17203a; background: #17203a; color: #fff; }
+.message-author { color: #8c95a8; font-size: 10px; font-weight: 900; }
+.user-message .message-author { color: #c6cede; }
+.chat-message p { margin: 5px 0; font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-message small { display: block; margin-top: 6px; color: #8f98ab; font-size: 10px; }
+.chat-message .demo-warning { color: #9d7100; }
+.chat-thinking { padding: 8px; color: #67738d; font-size: 12px; }
+.chat-error { margin: 10px 0 0; color: #bd1736; font-size: 12px; }
+.chat-form { display: flex; align-items: stretch; gap: 10px; margin-top: 12px; }
+.chat-form textarea { min-height: 48px; flex: 1; resize: vertical; padding: 12px; border: 1px solid #dfe3ec; border-radius: 9px; font-size: 13px; }
+.chat-form button { min-width: 105px; padding: 10px 15px; border: 0; border-radius: 9px; background: #e21e46; color: #fff; cursor: pointer; font-weight: 800; }
+.chat-form button:disabled { cursor: not-allowed; opacity: .5; }
+.chat-footnote { margin: 9px 0 0; color: #969faf; font-size: 10px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; clip-path: inset(50%); }
+@media (max-width: 850px) {
+  .match-header { grid-template-columns: 1fr auto; }
+  .match-title { grid-row: 2; grid-column: 1 / span 2; width: 100%; }
+  .team-labels { grid-row: 1; grid-column: 2; }
+  .squad-grid, .notes-grid, .pitch-layout { grid-template-columns: 1fr; }
+  .notes-grid { grid-template-columns: repeat(2,1fr); }
+}
+@media (max-width: 560px) {
+  .match-header { padding: 18px 16px; }
+  .brand span { display: none; }
+  .brand-mark { width: 46px; height: 46px; }
+  .match-title h1 { font-size: 34px; }
+  .team-labels { display: none; }
+  main { padding: 18px 12px 40px; }
+  .actions { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .actions button { padding: 12px 9px; font-size: 12px; }
+  .actions button span { width: 23px; height: 23px; margin-right: 4px; }
+  .section-heading { align-items: flex-start; }
+  .section-heading h2 { font-size: 18px; }
+  .notes-grid { grid-template-columns: 1fr; }
+  .pitch-factors { grid-template-columns: 1fr; }
+  .source-card { grid-column: auto; }
+  .result-section, .chat-panel { padding: 16px; }
+  .chat-heading { align-items: flex-start; }
+  .chat-badge { max-width: 120px; text-align: center; }
+  .chat-form { flex-direction: column; }
+  .chat-form button { min-height: 44px; }
+  .chat-message { max-width: 96%; }
+}

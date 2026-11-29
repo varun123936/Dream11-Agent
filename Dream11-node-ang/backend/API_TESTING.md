@@ -71,7 +71,7 @@ GET http://localhost:3000/api/matches
       "match_name": "RCB vs GT - IPL 2026 Final",
       "season": 2026,
       "match_type": "FINAL",
-      "match_date": "2026-05-31T00:00:00.000Z",
+      "match_date": "2026-05-31",
       "venue": "Narendra Modi Stadium, Ahmedabad",
       "status": "COMPLETED",
       "team1_code": "RCB",
@@ -83,8 +83,8 @@ GET http://localhost:3000/api/matches
 }
 ```
 
-Use the returned `match_id` in the following requests. Dates can be serialized in a
-slightly different format depending on the MySQL driver and server timezone.
+Use the returned `match_id` in the following requests. The backend formats this SQL
+`DATE` field as `YYYY-MM-DD` to avoid timezone-related day changes.
 
 ### 3. Get match squads
 

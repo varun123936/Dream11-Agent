@@ -1,0 +1,282 @@
+<div class="app-shell">
+  <header class="match-header">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">DG</div>
+      <div>
+        <p>Dream11 Genie</p>
+        <span>IPL Fantasy Intelligence</span>
+      </div>
+    </div>
+
+    @if (match; as currentMatch) {
+      <div class="match-title">
+        <span class="match-type">{{ currentMatch.match_type || 'CRICKET MATCH' }} · {{ currentMatch.season }}</span>
+        <h1>
+          <strong class="rcb">{{ currentMatch.team1_code }}</strong>
+          <span> vs </span>
+          <strong class="gt">{{ currentMatch.team2_code }}</strong>
+        </h1>
+        <p>{{ matchDate }} · {{ currentMatch.venue }}</p>
+      </div>
+      <div class="team-labels" aria-label="Teams">
+        <span class="team-badge rcb-badge">{{ currentMatch.team1_code }}</span>
+        <span class="team-badge gt-badge">{{ currentMatch.team2_code }}</span>
+      </div>
+    } @else if (loading) {
+      <div class="match-loading"><span class="spinner"></span> Loading match...</div>
+    }
+  </header>
+
+  <main>
+    @if (loading && !match) {
+      <div class="status loading" role="status"><span class="spinner"></span> Connecting to Dream11 Genie...</div>
+    }
+    @if (error) {
+      <div class="status error" role="alert">{{ error }}</div>
+    }
+
+    <section class="actions" aria-label="Match data actions">
+      <button type="button" [class.active]="activeFeature === 'squads'" [disabled]="!match || loading" (click)="loadSquads()">
+        <span>01</span> Match Squads
+      </button>
+      <button type="button" [class.active]="activeFeature === 'stats'" [disabled]="!match || loading" (click)="loadStats()">
+        <span>02</span> Player Stats
+      </button>
+      <button type="button" [class.active]="activeFeature === 'notes'" [disabled]="!match || loading" (click)="loadNotes()">
+        <span>03</span> Search Form
+      </button>
+      <button type="button" [class.active]="activeFeature === 'pitch'" [disabled]="!match || loading" (click)="loadPitch()">
+        <span>04</span> Pitch Report
+      </button>
+    </section>
+
+    @if (loading && match) {
+      <div class="status loading" role="status"><span class="spinner"></span> Loading match data...</div>
+    }
+
+    <section class="chat-panel" aria-label="Dream11 Genie cricket assistant">
+      <div class="chat-heading">
+        <div>
+          <span>Ask about this match</span>
+          <h2>Cricket Assistant</h2>
+        </div>
+        @if (match) {
+          <span class="chat-badge">AI · {{ match.team1_code }} vs {{ match.team2_code }}</span>
+        }
+      </div>
+
+      <div class="suggestions" aria-label="Suggested questions">
+        <button type="button" [disabled]="!match || chatLoading" (click)="sendSuggestion('Generate a Dream11 fantasy XI using the available squad and stats')">
+          Suggest a fantasy XI
+        </button>
+        <button type="button" [disabled]="!match || chatLoading" (click)="sendSuggestion('Compare the best available batters from both teams using the supplied stats')">
+          Compare batters
+        </button>
+        <button type="button" [disabled]="!match || chatLoading" (click)="sendSuggestion('Summarize the pitch report and its DEMO data status')">
+          Ask about the pitch
+        </button>
+      </div>
+
+      <div class="chat-messages" aria-live="polite" aria-relevant="additions text">
+        @if (chatMessages.length === 0) {
+          <div class="chat-empty">
+            Ask about player form, compare players, create a provisional XI, or explore squad and pitch information.
+          </div>
+        }
+        @for (item of chatMessages; track $index) {
+          <article class="chat-message" [class.user-message]="item.role === 'user'">
+            <span class="message-author">{{ item.role === 'user' ? 'You' : 'Dream11 Genie' }}</span>
+            <p>{{ item.content }}</p>
+            @if (item.role === 'assistant' && item.tools_used?.length) {
+              <small>Evidence tools: {{ item.tools_used?.join(', ') }}</small>
+            }
+            @if (item.role === 'assistant' && item.data_types?.includes('DEMO')) {
+              <small class="demo-warning">DEMO evidence is illustrative and is not verified match information.</small>
+            }
+          </article>
+        }
+        @if (chatLoading) {
+          <div class="chat-thinking" role="status"><span class="spinner"></span> Reviewing the available match evidence...</div>
+        }
+      </div>
+
+      @if (chatError) {
+        <p class="chat-error" role="alert">{{ chatError }}</p>
+      }
+
+      <form class="chat-form" (ngSubmit)="sendChat()">
+        <label class="sr-only" for="chatInput">Ask the cricket assistant</label>
+        <textarea
+          id="chatInput"
+          name="chatInput"
+          [(ngModel)]="chatInput"
+          [disabled]="chatLoading || !match"
+          maxlength="1000"
+          rows="2"
+          placeholder="e.g. Compare Kohli and Gill using the available data"
+        ></textarea>
+        <button type="submit" [disabled]="chatLoading || !chatInput.trim() || !match">
+          {{ chatLoading ? 'Thinking...' : 'Ask Genie' }}
+        </button>
+      </form>
+      <p class="chat-footnote">Answers use the supplied match data. DEMO statistics are not verified records or guaranteed predictions.</p>
+    </section>
+
+    @if (activeFeature === 'squads') {
+      <section class="result-section">
+        <div class="section-heading">
+          <div><span>Match Squads</span><h2>Starting XI &amp; Impact Players</h2></div>
+          <span class="demo-pill">{{ squads.length }} players</span>
+        </div>
+        @if (squads.length === 0 && !loading) {
+          <p class="empty">No squad records found for this match.</p>
+        } @else {
+          <div class="squad-grid">
+            @for (team of squadTeams; track team.code) {
+              <article class="team-panel" [class.gt-panel]="team.code === match?.team2_code">
+                <div class="team-panel-header">
+                  <span class="team-circle">{{ team.code }}</span>
+                  <div><h3>{{ team.name }}</h3><p>{{ team.players.length }} players</p></div>
+                </div>
+                <div class="player-list">
+                  @for (player of team.players; track player.player_id) {
+                    <div class="player-row">
+                      <div class="player-avatar">{{ player.player_name.charAt(0) }}</div>
+                      <div class="player-info">
+                        <strong>{{ player.player_name }}</strong>
+                        <span>{{ player.primary_role }} · {{ player.availability_status }}</span>
+                      </div>
+                      <div class="player-tags">
+                        @if (player.is_wicketkeeper) { <span class="wk">WK</span> }
+                        <span [class.impact]="player.selection_type === 'IMPACT_SUB'">
+                          {{ player.selection_type === 'IMPACT_SUB' ? 'Impact' : player.selection_type === 'STARTING_XI' ? 'Starting XI' : 'Squad' }}
+                        </span>
+                      </div>
+                    </div>
+                  }
+                </div>
+              </article>
+            }
+          </div>
+        }
+      </section>
+    }
+
+    @if (activeFeature === 'stats') {
+      <section class="result-section">
+        <div class="section-heading">
+          <div><span>Player Statistics</span><h2>Performance &amp; Recent Fantasy Points</h2></div>
+          @if (match) {
+            <div class="filter" aria-label="Filter statistics by team">
+              <button type="button" [class.selected]="statsTeam === 'ALL'" (click)="statsTeam = 'ALL'">All</button>
+              <button type="button" [class.selected]="statsTeam === match.team1_code" (click)="statsTeam = match.team1_code">{{ match.team1_code }}</button>
+              <button type="button" [class.selected]="statsTeam === match.team2_code" (click)="statsTeam = match.team2_code">{{ match.team2_code }}</button>
+            </div>
+          }
+        </div>
+        @if (filteredStats.length === 0 && !loading) {
+          <p class="empty">No player statistics found.</p>
+        } @else {
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Player</th><th>Team</th><th>Matches</th><th>Runs</th><th>Bat Avg</th>
+                  <th>Strike Rate</th><th>Wickets</th><th>Bowl Avg</th><th>Economy</th><th>Recent FP</th><th>Source</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (player of filteredStats; track player.stat_id) {
+                  <tr>
+                    <td><strong>{{ player.player_name }}</strong><small>{{ player.primary_role }}</small></td>
+                    <td><span class="team-text" [class.gt-text]="player.team_code === match?.team2_code">{{ player.team_code }}</span></td>
+                    <td>{{ player.matches_played ?? '-' }}</td>
+                    <td>{{ player.runs_scored ?? '-' }}</td>
+                    <td>{{ player.batting_average ?? '-' }}</td>
+                    <td>{{ player.strike_rate ?? '-' }}</td>
+                    <td>{{ player.wickets_taken ?? '-' }}</td>
+                    <td>{{ player.bowling_average ?? '-' }}</td>
+                    <td>{{ player.economy_rate ?? '-' }}</td>
+                    <td class="points">
+                      @for (point of player.recent_fantasy_points || []; track $index) { <span>{{ point }}</span> }
+                    </td>
+                    <td><span class="data-label">{{ player.data_type }}</span></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p class="disclaimer">Illustrative DEMO statistics are not verified historical records.</p>
+        }
+      </section>
+    }
+
+    @if (activeFeature === 'notes') {
+      <section class="result-section">
+        <div class="section-heading">
+          <div><span>Search Form</span><h2>Scouting Observations</h2></div>
+          <span class="demo-pill">DEMO notes</span>
+        </div>
+        @if (notes.length === 0 && !loading) {
+          <p class="empty">No scouting notes found.</p>
+        } @else {
+          <div class="notes-grid">
+            @for (note of notes; track note.note_id) {
+              <article class="note-card" [class.bowling]="note.note_type === 'BOWLING'" [class.all-rounder]="note.note_type === 'ALL_ROUNDER'">
+                <div class="note-meta">
+                  <span class="note-type">{{ note.note_type || 'NOTE' }}</span>
+                  <span class="data-label">{{ note.data_type }}</span>
+                </div>
+                <h3>{{ note.player_name || 'Match-level observation' }}</h3>
+                @if (note.team_name) { <p class="team-name">{{ note.team_code }} · {{ note.team_name }}</p> }
+                <p class="note-text">{{ note.note_text }}</p>
+                <small>Source: {{ note.source_name || 'Not supplied' }}</small>
+              </article>
+            }
+          </div>
+        }
+      </section>
+    }
+
+    @if (activeFeature === 'pitch') {
+      @if (pitch) {
+        <section class="result-section">
+          <div class="section-heading">
+            <div><span>{{ match?.venue || 'Match venue' }}</span><h2>Pitch Report</h2></div>
+            <span class="demo-pill">{{ pitch.data_type }}</span>
+          </div>
+          <div class="pitch-layout">
+            <article class="pitch-summary">
+              <span class="weather-icon" aria-hidden="true">◉</span>
+              <h3>Venue Assessment</h3>
+              <p>{{ pitch.pitch_summary || 'No pitch summary was supplied.' }}</p>
+              <div class="score-box">
+                <span>Expected first innings</span>
+                <strong>{{ pitch.expected_first_innings_score || 'Not supplied' }}</strong>
+              </div>
+            </article>
+            <div class="pitch-factors">
+              @for (factor of [
+                { label: 'Batting Friendly', value: pitch.batting_friendly },
+                { label: 'Pace Friendly', value: pitch.pace_friendly },
+                { label: 'Spin Friendly', value: pitch.spin_friendly },
+                { label: 'Dew Factor', value: pitch.dew_factor }
+              ]; track factor.label) {
+                <article class="factor-card">
+                  <span>{{ factor.label }}</span>
+                  <strong [class.low]="factor.value === 'LOW'">{{ factor.value || 'Not supplied' }}</strong>
+                </article>
+              }
+              <article class="factor-card source-card">
+                <span>Source</span><strong>{{ pitch.source_name || 'Not supplied' }}</strong>
+              </article>
+            </div>
+          </div>
+          <p class="disclaimer">Pitch details are illustrative when marked DEMO; verify conditions from an official source.</p>
+        </section>
+      } @else if (!loading) {
+        <section class="result-section"><p class="empty">No pitch report found for this match.</p></section>
+      }
+    }
+  </main>
+</div>
