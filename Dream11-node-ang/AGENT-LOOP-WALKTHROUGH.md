@@ -23,6 +23,38 @@ In this project the “agent” is the combination of:
 
 The LLM does **not** execute JavaScript, query MySQL, or directly call a tool function. It returns a request describing a tool name and arguments; the Node runtime performs the function call.
 
+### How does the LLM know which tool to select?
+
+It uses **the question, the system instructions, and the available tool definitions**. In [chat.service.js `buildChatTools()`](backend/src/services/chat.service.js), each definition includes a name, a description, and an input schema. [chat.service.js `buildChatGraph()`](backend/src/services/chat.service.js) passes those definitions to the model through `model.bindTools(tools)`. The system prompt also tells it to call relevant tools for match, player, form, statistics, availability, or pitch questions.
+
+The real match data has a different role:
+
+1. [chat.service.js `loadMatchContext()`](backend/src/services/chat.service.js) loads the match, squads, player statistics, scouting notes, and pitch report from MySQL **before** the first model call.
+2. In the normal LangGraph path, those records stay in Node memory; they are **not all pasted into the first model prompt**. The tool functions close over that context.
+3. The model requests a tool by name. LangGraph's `ToolNode` executes that JavaScript function, which returns the relevant formatted data.
+4. The graph sends the tool result to the model. The model uses that evidence to answer, or it may request another tool.
+
+For example, the model may request `get_player_stats` with `{}` because the description says it provides player performance and recent fantasy points. That tool then returns the loaded stats. It is the **description and question** that guide the initial selection; the **returned real/demo data** supports the answer afterward. The model cannot browse MySQL or see data merely because Node has loaded it.
+
+The choice is model-dependent, not a guaranteed rule mapping each phrase to exactly one tool. One exception is the fantasy-XI branch: [chat.service.js `answerChat()` and `isFantasyTeamRequest()`](backend/src/services/chat.service.js) detect certain team/XI wording in application code and run the squad and player-stat evidence tools directly, rather than asking the model to choose the initial tools.
+
+### Example questions and likely evidence paths
+
+These are examples of relevant evidence, **not fixed intent-to-tool rules**. The model may request more than one tool where the question needs it.
+
+| Example question | Likely tool(s) | What this project actually does |
+|---|---|---|
+| “Who is the best batsman to pick?” | `get_player_stats`; possibly `search_form` | Normal model/tool path. Stats include runs, averages, strike rates, and recent fantasy-point samples. There is no hardcoded “best batsman” ranking formula. |
+| “Which players are in the squads, and who is available?” | `get_match_squads` | Returns the supplied match squads, player roles, and availability statuses. |
+| “Who has been in good form recently?” | `get_player_stats`; possibly `search_form` | Returns recent fantasy-point samples and any supplied scouting/form notes. The model interprets this evidence; there is no separate form-scoring algorithm. |
+| “Does the pitch favor spin or pace?” | `get_pitch_report` | Returns the supplied pitch fields, or a `null` report if none was supplied. |
+| “Compare these two batters.” | `get_player_stats`; possibly `search_form` | The stats tool returns the match's player list rather than accepting player names as arguments; the model compares the relevant returned records. |
+| “Generate a Dream11 fantasy XI.” | `get_match_squads` and `get_player_stats` | If the text matches `isFantasyTeamRequest()`, `answerChat()` explicitly runs these two tools first, then asks the model to build the XI from their evidence. This is a deterministic application branch. |
+| “What are the fantasy credits for these players?” | No credit tool exists | The system prompt says credits are missing for an XI suggestion. The model should say it cannot validate the team against a credit limit rather than inventing credits. |
+| “Who will definitely win?” | No winner-prediction tool exists | The assistant has match evidence tools, not a prediction engine. The system prompt forbids presenting an outcome as guaranteed. |
+
+Tool results are produced by ordinary JavaScript formatters in [cricket-tools.js](backend/src/tools/cricket-tools.js), such as `formatPlayerStats()` and `formatPitchReport()`. They format already-loaded records; they do not call the LLM or issue database queries.
+
 ## 2. Concrete question: “Who is the best batsman to pick?”
 
 ### Does this request use the special fantasy-team branch?
