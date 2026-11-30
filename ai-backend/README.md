@@ -46,8 +46,8 @@ These endpoints receive structured JSON from Node.js. They do not connect to MyS
 ## Conversational assistant
 
 The chat endpoint uses LangGraph to choose from the four match evidence tools and supports
-Groq or Gemini. Groq is selected by default (`openai/gpt-oss-20b`); Gemini defaults to
-`gemini-3.5-flash`.
+Groq, Gemini, or local Ollama. Groq is selected by default (`openai/gpt-oss-20b`); Gemini
+defaults to `gemini-3.5-flash`; Ollama defaults to `qwen2.5:3b`.
 
 For local development, copy `.env.example` to `.env`. Set `AI_PROVIDER` to `groq`
 or `gemini`, then supply the corresponding API key. Model settings are optional:
@@ -66,6 +66,18 @@ For Gemini, set `AI_PROVIDER=gemini`, `GEMINI_API_KEY`, and optionally
 $env:AI_PROVIDER = "gemini"
 $env:GEMINI_MODEL = "gemini-3.5-flash"
 $env:GEMINI_API_KEY = "<your-gemini-key>"
+```
+
+For local Ollama, install Ollama, download the model with `ollama pull qwen2.5:3b`,
+and ensure its local service is running. Then set `AI_PROVIDER=ollama` in
+`ai-backend\.env`. The default URL is `http://localhost:11434`; change it with
+`OLLAMA_BASE_URL` if needed. `OLLAMA_MODEL` can select a different locally installed model.
+
+```powershell
+ollama pull qwen2.5:3b
+$env:AI_PROVIDER = "ollama"
+$env:OLLAMA_MODEL = "qwen2.5:3b"
+$env:OLLAMA_BASE_URL = "http://localhost:11434"
 ```
 
 Conversation history is sent by the client on each request; the Python service does not store

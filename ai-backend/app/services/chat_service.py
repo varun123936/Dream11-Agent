@@ -7,6 +7,7 @@ from typing import Any
 
 from dotenv import load_dotenv
 from groq import APIConnectionError, APIStatusError
+from httpx import HTTPError
 from langchain_core.messages import (
     AIMessage,
     BaseMessage,
@@ -18,8 +19,10 @@ from langchain_core.tools import BaseTool, tool
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_google_genai.chat_models import ChatGoogleGenerativeAIError
 from langchain_groq import ChatGroq
+from langchain_ollama import ChatOllama
 from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
+from ollama import ResponseError as OllamaResponseError
 
 from app.api.schemas.chat_schemas import ChatRequest, ChatResponseData
 from app.api.schemas.tool_schemas import (
@@ -42,6 +45,8 @@ GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
+OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:3b")
 
 SYSTEM_PROMPT = """You are Dream11 Genie, a cricket match assistant for the RCB vs GT IPL 2026 Final.
 Answer cricket questions only from evidence returned by your tools. For questions about the
@@ -98,7 +103,17 @@ def create_chat_model() -> Any:
             google_api_key=GEMINI_API_KEY,
             **model_options,
         )
-    raise ChatConfigurationError("AI_PROVIDER must be either 'groq' or 'gemini'")
+    if AI_PROVIDER == "ollama":
+        return ChatOllama(
+            model=OLLAMA_MODEL,
+            base_url=OLLAMA_BASE_URL,
+            temperature=0.1,
+            client_kwargs={"timeout": 30},
+            async_client_kwargs={"timeout": 30},
+        )
+    raise ChatConfigurationError(
+        "AI_PROVIDER must be one of 'groq', 'gemini', or 'ollama'"
+    )
 
 
 def _json_text(value: Any) -> str:
@@ -297,7 +312,13 @@ async def answer_chat(
             {"messages": _history_messages(request)},
             config={"recursion_limit": 10},
         )
-    except (APIStatusError, APIConnectionError, ChatGoogleGenerativeAIError) as exc:
+    except (
+        APIStatusError,
+        APIConnectionError,
+        ChatGoogleGenerativeAIError,
+        HTTPError,
+        OllamaResponseError,
+    ) as exc:
         logger.warning(
             "%s provider request failed (provider_code=%s)",
             AI_PROVIDER,

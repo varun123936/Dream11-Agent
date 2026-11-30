@@ -2,6 +2,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 from groq import APIStatusError
+from httpx import ConnectError
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from langchain_google_genai.chat_models import ChatGoogleGenerativeAIError
 
@@ -202,10 +203,33 @@ def test_create_chat_model_uses_selected_groq_configuration(monkeypatch) -> None
     }
 
 
+def test_create_chat_model_uses_selected_ollama_configuration(monkeypatch) -> None:
+    captured: dict[str, object] = {}
+    expected_model = object()
+
+    def fake_ollama_model(**kwargs: object) -> object:
+        captured.update(kwargs)
+        return expected_model
+
+    monkeypatch.setattr(chat_service, "AI_PROVIDER", "ollama")
+    monkeypatch.setattr(chat_service, "OLLAMA_BASE_URL", "http://ollama.local:11434")
+    monkeypatch.setattr(chat_service, "OLLAMA_MODEL", "qwen-test")
+    monkeypatch.setattr(chat_service, "ChatOllama", fake_ollama_model)
+
+    assert chat_service.create_chat_model() is expected_model
+    assert captured == {
+        "model": "qwen-test",
+        "base_url": "http://ollama.local:11434",
+        "temperature": 0.1,
+        "client_kwargs": {"timeout": 30},
+        "async_client_kwargs": {"timeout": 30},
+    }
+
+
 def test_create_chat_model_rejects_an_unsupported_provider(monkeypatch) -> None:
     monkeypatch.setattr(chat_service, "AI_PROVIDER", "unsupported")
 
-    with pytest.raises(chat_service.ChatConfigurationError, match="AI_PROVIDER"):
+    with pytest.raises(chat_service.ChatConfigurationError, match="ollama"):
         chat_service.create_chat_model()
 
 
@@ -226,6 +250,28 @@ def test_chat_endpoint_maps_gemini_provider_errors_safely(monkeypatch) -> None:
     assert response.status_code == 502
     assert response.json()["error"]["code"] == "LLM_PROVIDER_ERROR"
     assert "simulated provider failure" not in str(response.json())
+
+
+def test_chat_endpoint_maps_ollama_connection_errors_safely(monkeypatch) -> None:
+    class FailingOllamaModel:
+        def bind_tools(self, tools: list[object]) -> "FailingOllamaModel":
+            assert len(tools) == 4
+            return self
+
+        async def ainvoke(self, messages: list[BaseMessage]) -> AIMessage:
+            assert messages
+            raise ConnectError(
+                "simulated local Ollama connection failure",
+                request=httpx.Request("POST", "http://localhost:11434/api/chat"),
+            )
+
+    monkeypatch.setattr(chat_service, "AI_PROVIDER", "ollama")
+    monkeypatch.setattr(chat_service, "create_chat_model", FailingOllamaModel)
+    response = client.post("/api/v1/ai/chat", json=build_request().model_dump(mode="json"))
+
+    assert response.status_code == 502
+    assert response.json()["error"]["code"] == "LLM_PROVIDER_ERROR"
+    assert "simulated local Ollama connection failure" not in str(response.json())
 
 
 def test_chat_tool_logs_its_name(caplog) -> None:

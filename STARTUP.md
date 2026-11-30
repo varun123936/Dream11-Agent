@@ -19,7 +19,7 @@ Prerequisites: MySQL, Node.js/npm, and Python 3.13.
    `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `PORT`,
    `FRONTEND_URL`, and `PYTHON_AI_BASE_URL`.
 
-3. Ensure `ai-backend\.env` exists. Set `AI_PROVIDER` to `groq` or `gemini`,
+3. Ensure `ai-backend\.env` exists. Set `AI_PROVIDER` to `groq`, `gemini`, or `ollama`,
    then configure that provider's API key and, optionally, model name. Copy
    `ai-backend\.env.example` as a starting point. Keep real credentials in
    `.env` files only; do not put them in `.env.example` or commit them.
@@ -77,5 +77,7 @@ the selected provider's API key are set in `ai-backend\.env`, then restart the
 Python service. For Groq use `GROQ_API_KEY` and optionally `GROQ_MODEL`; for
 Gemini use `GEMINI_API_KEY` and optionally `GEMINI_MODEL`. If the app cannot load
 match data, check that MySQL is running and the values in `backend\.env` are correct.
+For Ollama, verify the local Ollama service is running and `OLLAMA_MODEL` (default
+`qwen2.5:3b`) is installed.
 
 To shut down a service, focus its terminal and press `Ctrl+C`.

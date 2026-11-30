@@ -33,7 +33,7 @@ async def chat(request: ChatRequest) -> JSONResponse | dict:
         return _error_response(
             503,
             "LLM_NOT_CONFIGURED",
-            "The chat model is not configured. Set the API key for the selected AI_PROVIDER in the Python service environment.",
+            "The chat model is not configured. Set the API key for the selected cloud provider, or verify your local Ollama settings.",
         )
     except ChatProviderError:
         return _error_response(

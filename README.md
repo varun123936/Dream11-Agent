@@ -130,13 +130,15 @@ Set `PYTHON_AI_BASE_URL=http://127.0.0.1:8000` in `backend/.env`. If Python is u
 
 The dashboard includes a match-scoped chat assistant. Angular posts the user's question and
 short conversation history to `POST /api/ai/chat`. Node.js loads match evidence from MySQL
-and sends it to Python. Python uses LangGraph and a selectable Groq or Gemini provider to
+and sends it to Python. Python uses LangGraph and a selectable Groq, Gemini, or Ollama provider to
 choose relevant evidence tools and formulate an answer. Node.js remains the Angular-facing
 API and database owner.
 
-Set `AI_PROVIDER=groq` or `AI_PROVIDER=gemini` in `ai-backend/.env`, then configure
-`GROQ_API_KEY` / optional `GROQ_MODEL` or `GEMINI_API_KEY` / optional `GEMINI_MODEL`.
-Groq is the default. See `ai-backend/.env.example`; never commit API keys.
+Set `AI_PROVIDER=groq`, `gemini`, or `ollama` in `ai-backend/.env`, then configure
+the selected provider. Ollama uses `OLLAMA_MODEL=qwen2.5:3b` and
+`OLLAMA_BASE_URL=http://localhost:11434` by default and requires Ollama to be running
+with that model installed. Groq is the default. See `ai-backend/.env.example`; never
+commit API keys.
 Conversation history is client-supplied and not persisted by the Python service.
 
 ### Provisional team suggestions in chat
