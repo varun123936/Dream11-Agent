@@ -16,11 +16,12 @@ and seeded from `database/dream11_genie.sql`.
    is changed in `.env`.
 3. Ensure `.env` has the correct MySQL connection settings, especially `DB_PASSWORD`.
    Do not share or commit `.env`.
-4. Choose `AI_PROVIDER=groq` or `AI_PROVIDER=gemini` in `.env`, then set the
-   matching `GROQ_API_KEY` or `GEMINI_API_KEY`. The provider key is never returned
-   by the API. Restart the backend after changing provider settings.
+4. Choose `AI_PROVIDER=groq`, `AI_PROVIDER=gemini`, or `AI_PROVIDER=ollama` in
+   `.env`. Groq and Gemini need their matching API key. Ollama must be running
+   locally with its selected model downloaded. Restart the backend after changing
+   provider settings.
 
-### Switch between Groq and Gemini
+### Switch between Groq, Gemini, and Ollama
 
 The chat model provider is selected when the backend starts. To use Groq, set:
 
@@ -41,6 +42,23 @@ GEMINI_API_KEY=your-gemini-key
 Keep both provider keys in `.env` if you want to switch by changing only
 `AI_PROVIDER`. Never commit `.env` or paste real keys into chat. Restart `npm start`
 after changing the selected provider or model.
+
+To use Ollama locally, start Ollama and download the default model:
+
+```powershell
+ollama pull qwen2.5:3b
+```
+
+Then set these values in `.env`:
+
+```env
+AI_PROVIDER=ollama
+OLLAMA_MODEL=qwen2.5:3b
+OLLAMA_BASE_URL=http://localhost:11434
+```
+
+Ollama needs no cloud API key. Change `OLLAMA_BASE_URL` for a different Ollama
+server, or `OLLAMA_MODEL` for a different model already downloaded there.
 
 All successful API responses have this outer shape:
 
@@ -330,7 +348,7 @@ Invoke-RestMethod "$base/api/ai/chat" -Method Post -ContentType "application/jso
 | `400` | The chat request fields are invalid or missing. |
 | `404` | The match, pitch report, or API route was not found. |
 | `502` | The selected AI provider request failed. |
-| `503` | The selected provider key is missing or `AI_PROVIDER` is invalid. |
+| `503` | The selected provider credentials/configuration are missing or `AI_PROVIDER` is invalid. |
 | `500` | A database or unexpected server error occurred. Check the backend terminal. |
 
 ## Backend file purposes
@@ -338,7 +356,7 @@ Invoke-RestMethod "$base/api/ai/chat" -Method Post -ContentType "application/jso
 | File | Purpose in simple English |
 |---|---|
 | `.env` | Private local database, server, and AI provider settings. Keep it out of Git and do not share its values. |
-| `.env.example` | Shows how to select Groq or Gemini and which settings to configure, without real credentials. |
+| `.env.example` | Shows how to select Groq, Gemini, or Ollama and which settings to configure, without real credentials. |
 | `package.json` | Lists backend dependencies and commands such as `npm start` and `npm test`. |
 | `package-lock.json` | Locks the exact dependency versions installed by npm. |
 | `src/server.js` | Loads `.env`, starts Express, and closes the database pool on shutdown. |
@@ -354,7 +372,7 @@ Invoke-RestMethod "$base/api/ai/chat" -Method Post -ContentType "application/jso
 | `src/routes/player.routes.js` | Connects the player-stat URL to its controller. |
 | `src/routes/scouting.routes.js` | Connects the scouting-note URL to its controller. |
 | `src/routes/pitch.routes.js` | Connects the pitch-report URL to its controller. |
-| `src/services/chat.service.js` | Loads match evidence, selects Groq or Gemini through LangChain/LangGraph, and enforces DEMO warnings. |
+| `src/services/chat.service.js` | Loads match evidence, selects Groq, Gemini, or Ollama through LangChain/LangGraph, and enforces DEMO warnings. |
 | `src/services/match.service.js` | Reads matches and squads from MySQL. |
 | `src/services/player.service.js` | Reads player statistics from MySQL and parses recent fantasy points. |
 | `src/services/scouting.service.js` | Reads scouting notes from MySQL. |

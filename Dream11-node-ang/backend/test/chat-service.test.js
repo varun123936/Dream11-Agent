@@ -1,9 +1,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { AIMessage, HumanMessage } = require('@langchain/core/messages');
+const { ChatOllama } = require('@langchain/ollama');
 const {
   buildChatGraph,
   buildChatTools,
+  createChatModel,
   getDataTypes,
   addDemoWarning,
   answerChat,
@@ -13,6 +15,27 @@ const matchService = require('../src/services/match.service');
 const playerService = require('../src/services/player.service');
 const scoutingService = require('../src/services/scouting.service');
 const pitchService = require('../src/services/pitch.service');
+
+test('creates an Ollama chat model with the configured model and base URL', t => {
+  const envKeys = ['AI_PROVIDER', 'OLLAMA_MODEL', 'OLLAMA_BASE_URL'];
+  const previousValues = Object.fromEntries(envKeys.map(key => [key, process.env[key]]));
+  t.after(() => {
+    for (const key of envKeys) {
+      if (previousValues[key] === undefined) delete process.env[key];
+      else process.env[key] = previousValues[key];
+    }
+  });
+
+  process.env.AI_PROVIDER = 'ollama';
+  process.env.OLLAMA_MODEL = 'qwen2.5:3b';
+  process.env.OLLAMA_BASE_URL = 'http://localhost:11434';
+
+  const model = createChatModel();
+
+  assert.ok(model instanceof ChatOllama);
+  assert.equal(model.model, 'qwen2.5:3b');
+  assert.equal(model.baseUrl, 'http://localhost:11434');
+});
 
 const context = {
   match: { match_id: 1, team1_code: 'RCB', team2_code: 'GT' },

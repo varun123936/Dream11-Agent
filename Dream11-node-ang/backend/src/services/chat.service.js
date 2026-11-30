@@ -2,6 +2,7 @@ const { AIMessage, HumanMessage, SystemMessage } = require('@langchain/core/mess
 const { tool } = require('@langchain/core/tools');
 const { ChatGroq } = require('@langchain/groq');
 const { ChatGoogleGenerativeAI } = require('@langchain/google-genai');
+const { ChatOllama } = require('@langchain/ollama');
 const { END, MessagesAnnotation, START, StateGraph } = require('@langchain/langgraph');
 const { ToolNode } = require('@langchain/langgraph/prebuilt');
 const { z } = require('zod');
@@ -73,7 +74,15 @@ function createChatModel() {
     });
   }
 
-  throw new ChatConfigurationError('AI_PROVIDER must be either "groq" or "gemini"');
+  if (provider === 'ollama') {
+    return new ChatOllama({
+      model: process.env.OLLAMA_MODEL || 'qwen2.5:3b',
+      baseUrl: process.env.OLLAMA_BASE_URL || 'http://localhost:11434',
+      temperature: 0.1
+    });
+  }
+
+  throw new ChatConfigurationError('AI_PROVIDER must be "groq", "gemini", or "ollama"');
 }
 
 async function loadMatchContext(matchId) {
@@ -313,6 +322,7 @@ async function answerChat(request, model) {
 
 module.exports = {
   answerChat,
+  createChatModel,
   buildChatTools,
   buildChatGraph,
   getDataTypes,
