@@ -3,6 +3,7 @@ import pytest
 from fastapi.testclient import TestClient
 from groq import APIStatusError
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
+from langchain_google_genai.chat_models import ChatGoogleGenerativeAIError
 
 from app.api.schemas.chat_schemas import ChatRequest
 from app.main import app
@@ -146,12 +147,95 @@ async def test_chat_reuses_existing_tools_when_groq_tool_call_fails() -> None:
 
 
 def test_chat_endpoint_returns_safe_error_when_key_missing(monkeypatch) -> None:
+    monkeypatch.setattr(chat_service, "AI_PROVIDER", "groq")
     monkeypatch.setattr(chat_service, "GROQ_API_KEY", "")
     response = client.post("/api/v1/ai/chat", json=build_request().model_dump(mode="json"))
 
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "LLM_NOT_CONFIGURED"
-    assert "GROQ_API_KEY" not in str(response.json().get("data"))
+    assert "GROQ_API_KEY" not in str(response.json())
+
+
+def test_create_chat_model_uses_selected_gemini_configuration(monkeypatch) -> None:
+    captured: dict[str, object] = {}
+    expected_model = object()
+
+    def fake_gemini_model(**kwargs: object) -> object:
+        captured.update(kwargs)
+        return expected_model
+
+    monkeypatch.setattr(chat_service, "AI_PROVIDER", "gemini")
+    monkeypatch.setattr(chat_service, "GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(chat_service, "GEMINI_MODEL", "gemini-test-model")
+    monkeypatch.setattr(chat_service, "ChatGoogleGenerativeAI", fake_gemini_model)
+
+    assert chat_service.create_chat_model() is expected_model
+    assert captured == {
+        "model": "gemini-test-model",
+        "google_api_key": "test-key",
+        "temperature": 0.1,
+        "timeout": 30,
+        "max_retries": 2,
+    }
+
+
+def test_create_chat_model_uses_selected_groq_configuration(monkeypatch) -> None:
+    captured: dict[str, object] = {}
+    expected_model = object()
+
+    def fake_groq_model(**kwargs: object) -> object:
+        captured.update(kwargs)
+        return expected_model
+
+    monkeypatch.setattr(chat_service, "AI_PROVIDER", "groq")
+    monkeypatch.setattr(chat_service, "GROQ_API_KEY", "test-key")
+    monkeypatch.setattr(chat_service, "GROQ_MODEL", "groq-test-model")
+    monkeypatch.setattr(chat_service, "ChatGroq", fake_groq_model)
+
+    assert chat_service.create_chat_model() is expected_model
+    assert captured == {
+        "model": "groq-test-model",
+        "api_key": "test-key",
+        "temperature": 0.1,
+        "timeout": 30,
+        "max_retries": 2,
+    }
+
+
+def test_create_chat_model_rejects_an_unsupported_provider(monkeypatch) -> None:
+    monkeypatch.setattr(chat_service, "AI_PROVIDER", "unsupported")
+
+    with pytest.raises(chat_service.ChatConfigurationError, match="AI_PROVIDER"):
+        chat_service.create_chat_model()
+
+
+def test_chat_endpoint_maps_gemini_provider_errors_safely(monkeypatch) -> None:
+    class FailingGeminiModel:
+        def bind_tools(self, tools: list[object]) -> "FailingGeminiModel":
+            assert len(tools) == 4
+            return self
+
+        async def ainvoke(self, messages: list[BaseMessage]) -> AIMessage:
+            assert messages
+            raise ChatGoogleGenerativeAIError("simulated provider failure")
+
+    monkeypatch.setattr(chat_service, "AI_PROVIDER", "gemini")
+    monkeypatch.setattr(chat_service, "create_chat_model", FailingGeminiModel)
+    response = client.post("/api/v1/ai/chat", json=build_request().model_dump(mode="json"))
+
+    assert response.status_code == 502
+    assert response.json()["error"]["code"] == "LLM_PROVIDER_ERROR"
+    assert "simulated provider failure" not in str(response.json())
+
+
+def test_chat_tool_logs_its_name(caplog) -> None:
+    tools = chat_service.build_chat_tools(build_request())
+    stats_tool = next(item for item in tools if item.name == "get_player_stats")
+
+    with caplog.at_level("INFO", logger=chat_service.__name__):
+        stats_tool.invoke({})
+
+    assert "AI tool called: get_player_stats" in caplog.text
 
 
 def test_chat_endpoint_validates_context_match_id() -> None:

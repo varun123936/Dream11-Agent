@@ -1,13 +1,13 @@
 # Dream11 Genie - Python AI Backend
 
-This is the independent Python 3.13 FastAPI foundation for Phase 2.
+This is the independent Python 3.13 FastAPI AI service.
 
 ## Responsibilities
 
 - FastAPI application and Swagger documentation
 - Pydantic request/response foundations
-- Four future structured cricket-data tools
-- Future LangChain/LangGraph integration point
+- Four structured cricket-data tools
+- LangChain and LangGraph conversational assistant
 - No MySQL access in Phase 2
 
 ## Setup
@@ -45,16 +45,27 @@ These endpoints receive structured JSON from Node.js. They do not connect to MyS
 
 ## Conversational assistant
 
-The chat endpoint uses LangGraph to choose from the four match evidence tools and Groq's
-`openai/gpt-oss-20b` model by default. Change the model with `GROQ_MODEL` if desired.
-The API key is read from `GROQ_API_KEY`; do not commit it or put it in source code.
+The chat endpoint uses LangGraph to choose from the four match evidence tools and supports
+Groq or Gemini. Groq is selected by default (`openai/gpt-oss-20b`); Gemini defaults to
+`gemini-3.5-flash`.
 
-For local development, create `ai-backend\.env` from `.env.example` and fill in a freshly
-rotated Groq key, or set the variables in the same PowerShell session before starting Uvicorn:
+For local development, copy `.env.example` to `.env`. Set `AI_PROVIDER` to `groq`
+or `gemini`, then supply the corresponding API key. Model settings are optional:
 
 ```powershell
+$env:AI_PROVIDER = "groq"
 $env:GROQ_MODEL = "openai/gpt-oss-20b"
-$env:GROQ_API_KEY = "<your-fresh-groq-key>"
+$env:GROQ_API_KEY = "<your-groq-key>"
+```
+
+For Gemini, set `AI_PROVIDER=gemini`, `GEMINI_API_KEY`, and optionally
+`GEMINI_MODEL` (defaults to `gemini-3.5-flash`). Groq remains the default when
+`AI_PROVIDER` is omitted. Restart the Python service after changing settings.
+
+```powershell
+$env:AI_PROVIDER = "gemini"
+$env:GEMINI_MODEL = "gemini-3.5-flash"
+$env:GEMINI_API_KEY = "<your-gemini-key>"
 ```
 
 Conversation history is sent by the client on each request; the Python service does not store
@@ -65,6 +76,9 @@ player-stat evidence tools and composes its answer from those results. It is ins
 use only returned players, follow the suggested role/team composition bounds, and explain
 that fantasy credits are missing and credit-limit validity has not been checked. DEMO data
 is illustrative, not verified match information.
+
+The Python terminal logs the names of evidence tools when they are actually called. It does
+not log prompts, API keys, or the tool data.
 
 ## Test
 

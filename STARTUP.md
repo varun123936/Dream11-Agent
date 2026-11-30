@@ -19,8 +19,9 @@ Prerequisites: MySQL, Node.js/npm, and Python 3.13.
    `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `PORT`,
    `FRONTEND_URL`, and `PYTHON_AI_BASE_URL`.
 
-3. Ensure `ai-backend\.env` exists and configure `GROQ_API_KEY` and, optionally,
-   `GROQ_MODEL` (defaults to `openai/gpt-oss-20b`). Keep real credentials in
+3. Ensure `ai-backend\.env` exists. Set `AI_PROVIDER` to `groq` or `gemini`,
+   then configure that provider's API key and, optionally, model name. Copy
+   `ai-backend\.env.example` as a starting point. Keep real credentials in
    `.env` files only; do not put them in `.env.example` or commit them.
 
 4. Install dependencies once:
@@ -71,8 +72,10 @@ service listens on port `8000`.
 - Python API docs: <http://localhost:8000/docs>
 - Node.js match API: <http://localhost:3000/api/matches>
 
-If chat reports that the model is not configured, check `GROQ_API_KEY` in
-`ai-backend\.env` and restart the Python service. If the app cannot load match
-data, check that MySQL is running and the values in `backend\.env` are correct.
+If chat reports that the model is not configured, check that `AI_PROVIDER` and
+the selected provider's API key are set in `ai-backend\.env`, then restart the
+Python service. For Groq use `GROQ_API_KEY` and optionally `GROQ_MODEL`; for
+Gemini use `GEMINI_API_KEY` and optionally `GEMINI_MODEL`. If the app cannot load
+match data, check that MySQL is running and the values in `backend\.env` are correct.
 
 To shut down a service, focus its terminal and press `Ctrl+C`.

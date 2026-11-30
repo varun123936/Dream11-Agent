@@ -15,6 +15,8 @@ from langchain_core.messages import (
     ToolMessage,
 )
 from langchain_core.tools import BaseTool, tool
+from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_google_genai.chat_models import ChatGoogleGenerativeAIError
 from langchain_groq import ChatGroq
 from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
@@ -35,8 +37,11 @@ from app.tools.search_form_tool import search_form
 logger = logging.getLogger(__name__)
 
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
-MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
+AI_PROVIDER = os.getenv("AI_PROVIDER", "groq").strip().lower()
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
 
 SYSTEM_PROMPT = """You are Dream11 Genie, a cricket match assistant for the RCB vs GT IPL 2026 Final.
 Answer cricket questions only from evidence returned by your tools. For questions about the
@@ -64,23 +69,36 @@ class ChatConfigurationError(Exception):
 
 
 class ChatProviderError(Exception):
-    """Raised when the Groq provider call cannot be completed."""
+    """Raised when the configured AI provider call cannot be completed."""
 
 
 class GraphState(MessagesState):
     pass
 
 
-def create_chat_model() -> ChatGroq:
-    if not GROQ_API_KEY:
-        raise ChatConfigurationError("GROQ_API_KEY is not configured")
-    return ChatGroq(
-        model=MODEL,
-        api_key=GROQ_API_KEY,
-        temperature=0.1,
-        timeout=30,
-        max_retries=2,
-    )
+def create_chat_model() -> Any:
+    model_options = {
+        "temperature": 0.1,
+        "timeout": 30,
+        "max_retries": 2,
+    }
+    if AI_PROVIDER == "groq":
+        if not GROQ_API_KEY:
+            raise ChatConfigurationError("GROQ_API_KEY is not configured")
+        return ChatGroq(
+            model=GROQ_MODEL,
+            api_key=GROQ_API_KEY,
+            **model_options,
+        )
+    if AI_PROVIDER == "gemini":
+        if not GEMINI_API_KEY:
+            raise ChatConfigurationError("GEMINI_API_KEY is not configured")
+        return ChatGoogleGenerativeAI(
+            model=GEMINI_MODEL,
+            google_api_key=GEMINI_API_KEY,
+            **model_options,
+        )
+    raise ChatConfigurationError("AI_PROVIDER must be either 'groq' or 'gemini'")
 
 
 def _json_text(value: Any) -> str:
@@ -89,7 +107,9 @@ def _json_text(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
-def _provider_error_code(exc: APIStatusError) -> str | None:
+def _provider_error_code(exc: BaseException) -> str | None:
+    if not isinstance(exc, APIStatusError):
+        return None
     body = exc.body
     error = body.get("error") if isinstance(body, dict) else None
     code = error.get("code") if isinstance(error, dict) else None
@@ -100,6 +120,7 @@ def build_chat_tools(request: ChatRequest) -> list[BaseTool]:
     @tool("get_match_squads")
     def match_squads_evidence() -> str:
         """Retrieve the supplied match details, team squads, roles and availability."""
+        logger.info("AI tool called: get_match_squads")
         squad_request = MatchSquadRequest(
             match=request.context.match,
             players=request.context.squads,
@@ -109,6 +130,7 @@ def build_chat_tools(request: ChatRequest) -> list[BaseTool]:
     @tool("get_player_stats")
     def player_stats_evidence() -> str:
         """Retrieve supplied player performance statistics and recent fantasy points."""
+        logger.info("AI tool called: get_player_stats")
         stats_request = PlayerStatsRequest(
             match_id=request.match_id,
             players=request.context.player_stats,
@@ -118,6 +140,7 @@ def build_chat_tools(request: ChatRequest) -> list[BaseTool]:
     @tool("search_form")
     def scouting_evidence() -> str:
         """Retrieve supplied scouting and form notes, including source and demo labels."""
+        logger.info("AI tool called: search_form")
         notes_request = SearchFormRequest(
             match_id=request.match_id,
             scouting_notes=request.context.scouting_notes,
@@ -127,6 +150,7 @@ def build_chat_tools(request: ChatRequest) -> list[BaseTool]:
     @tool("get_pitch_report")
     def pitch_evidence() -> str:
         """Retrieve the supplied pitch report, or report that none was supplied."""
+        logger.info("AI tool called: get_pitch_report")
         report = request.context.pitch_report
         if report is None:
             return _json_text({"match_id": request.match_id, "pitch_report": None})
@@ -158,8 +182,9 @@ def build_chat_graph(request: ChatRequest, model: Any) -> Any:
                 raise
 
             logger.warning(
-                "Groq tool call failed (provider_code=tool_use_failed); "
-                "retrying with evidence from existing tools"
+                "%s tool call failed (provider_code=tool_use_failed); "
+                "retrying with evidence from existing tools",
+                AI_PROVIDER,
             )
             tool_calls = [
                 {
@@ -272,22 +297,20 @@ async def answer_chat(
             {"messages": _history_messages(request)},
             config={"recursion_limit": 10},
         )
-    except APIStatusError as exc:
+    except (APIStatusError, APIConnectionError, ChatGoogleGenerativeAIError) as exc:
         logger.warning(
-            "Groq returned HTTP %s (provider_code=%s)",
-            exc.status_code,
+            "%s provider request failed (provider_code=%s)",
+            AI_PROVIDER,
             _provider_error_code(exc) or "unknown",
         )
-        raise ChatProviderError("The Groq chat request could not be completed") from exc
-    except APIConnectionError as exc:
-        logger.warning("Groq connection failed (%s)", type(exc).__name__)
-        raise ChatProviderError("The Groq chat request could not be completed") from exc
+        raise ChatProviderError("The AI provider request could not be completed") from exc
 
     messages = result["messages"]
     answer = _message_text(messages[-1].content)
     if not answer:
         logger.warning(
-            "Groq returned empty content (tool_calls=%s)",
+            "%s returned empty content (tool_calls=%s)",
+            AI_PROVIDER,
             len(messages[-1].tool_calls) if isinstance(messages[-1], AIMessage) else 0,
         )
         raise ChatProviderError("The assistant returned an empty answer")
