@@ -879,3 +879,140 @@ They validate and reshape data supplied by Node. Python's `/api/v1/health` is a 
 - Python does not read MySQL, and no active workflow saves chat or changes records.
 - Angular never calls Python directly.
 - The duplicate `Dream11-node-ang/` directory is a separate backend/frontend copy; the root `STARTUP.md` runs the root `backend/`, `frontend/`, and `ai-backend/`.
+
+## Part 5: System Design Concepts & Architectural Patterns Used in This Project
+
+This section names patterns that can be pointed to in the active source. “Not present” means there is no implementation in the root `frontend/`, `backend/`, `ai-backend/`, or `database/` application; a package name or an example environment variable alone does not count as a working feature.
+
+### Architecture & Communication
+
+#### Separate services in one repository (not a single-process monolith)
+
+- **What it is:** A monolith runs its application layers together as one deployable process. Here the browser UI, Express API, Python AI API, and MySQL run as separate processes/services, but their source is kept in one repository.
+- **Where:** Angular starts from [frontend/src/main.ts](frontend/src/main.ts) `bootstrapApplication()`; Node starts from [backend/src/server.js](backend/src/server.js) `app.listen()`; Python starts as the FastAPI `app` in [ai-backend/app/main.py](ai-backend/app/main.py); SQL setup is [database/dream11_genie.sql](database/dream11_genie.sql).
+- **Why:** The API/data-access work stays in Node while the AI/tooling work uses Python libraries. They can be started and changed independently, although the project does not include the deployment machinery of a mature microservices platform (service discovery, orchestrator, distributed tracing, etc.).
+
+#### Backend-for-Frontend (BFF) behavior; not a general API Gateway
+
+- **What it is:** A Backend-for-Frontend (BFF) is an API shaped for one particular UI. It lets the browser call one backend while that backend gathers data from other services.
+- **Where:** [frontend/src/app/api.service.ts](frontend/src/app/api.service.ts) `ApiService` only calls Node. [backend/src/app.js](backend/src/app.js) mounts the UI-facing routes; [backend/src/services/chat.service.js](backend/src/services/chat.service.js) `askMatchAssistant()` gathers MySQL evidence; [backend/src/services/python-ai.service.js](backend/src/services/python-ai.service.js) `createChatContext()` and `chat()` map and forward it to Python.
+- **Why:** The browser does not need to know about Python's URL, provider settings, or Python request schema. Node also owns the database connection. This is BFF-like aggregation, not a standalone API Gateway with routing policies, identity enforcement, quotas, or service discovery.
+
+#### REST over HTTP/JSON
+
+- **What it is:** REST-style APIs use HTTP methods and paths to exchange resources/data; JSON is the request/response format here.
+- **Where:** Node routes in [backend/src/routes/](backend/src/routes/) expose GET match/squad/stats/notes/pitch paths and POST `/api/ai/chat`. Python routes in [ai-backend/app/api/routes/tools.py](ai-backend/app/api/routes/tools.py), [ai-backend/app/api/routes/chat.py](ai-backend/app/api/routes/chat.py), and [ai-backend/app/api/routes/health.py](ai-backend/app/api/routes/health.py) expose `/api/v1` endpoints.
+- **Why:** Ordinary HTTP makes the browser-to-Node and Node-to-Python contracts simple to inspect and test. Responses have success/error JSON envelopes rather than a persistent connection.
+
+#### Asynchronous I/O inside synchronous request/response flows
+
+- **What it is:** `async`/`await` lets a server wait for network or database work without manually blocking its event loop. The user still waits for one HTTP response; this is not a background job.
+- **Where:** Node controllers/services use `async` functions and `await`; `chat.service.js::askMatchAssistant()` uses `Promise.all()` for its four evidence reads. [backend/src/services/python-ai.service.js](backend/src/services/python-ai.service.js) `callPython()` awaits Axios. FastAPI handlers are `async`, and [ai-backend/app/services/chat_service.py](ai-backend/app/services/chat_service.py) `answer_chat()` awaits LangGraph/model calls.
+- **Why:** It lets each request wait for MySQL and model/network results while keeping the code's sequence understandable. Each route completes only after those awaited operations finish; a slow model therefore still keeps the HTTP request open.
+
+#### No real-time transport or queue/worker pattern
+
+- **What it is:** WebSockets/SSE keep a connection open for live updates; a message queue lets work run later in a separate worker.
+- **Where:** The active frontend calls `HttpClient.get()`/`post()` in [frontend/src/app/api.service.ts](frontend/src/app/api.service.ts); Python is called by Axios in `python-ai.service.js::callPython()`. No WebSocket/SSE client/server or queue consumer is registered in the active app.
+- **Why:** The current demo does not need live match feeds or deferred processing. The consequence is that chat waits for the model response and has no durable job/retry record.
+
+### Data & Storage
+
+#### Relational schema with keys and constraints
+
+- **What it is:** A relational database separates entities into tables and links them with keys. Foreign keys and unique constraints help reject records that violate declared relationships.
+- **Where:** [database/dream11_genie.sql](database/dream11_genie.sql) has separate `teams`, `matches`, `players`, and match-specific `match_squad`, `player_match_stats`, `scouting_notes`, and `pitch_reports` tables. For example `matches.team1_id` and `team2_id` reference `teams`; `match_squad` has foreign keys to match/team/player and unique `(match_id, player_id)`; `pitch_reports.match_id` is unique.
+- **Why:** Team/player facts can be referenced from match records instead of repeating names in every table, while match-specific squad and evidence data remain tied to a match. The SQL declares primary keys, foreign keys, and unique indexes; it does not declare a separate set of named query indexes or ORM migrations.
+
+#### MySQL connection pooling
+
+- **What it is:** A connection pool reuses a bounded set of database connections instead of opening a new TCP/database connection for every query.
+- **Where:** [backend/src/config/db.js](backend/src/config/db.js) calls `mysql.createPool()` with `waitForConnections: true`, `connectionLimit: 10`, and `queueLimit: 0`. The match/player/scouting/pitch services call `db.query()`.
+- **Why:** Reuse reduces connection setup overhead and caps connections for one Node process. If Node is run as multiple replicas, each replica gets its own pool, so the aggregate DB connection count must be planned.
+
+#### Small configuration cache, but no match-data cache
+
+- **What it is:** A cache keeps a previously computed value so code does not repeat the same work. This project caches settings, but not database results or AI answers.
+- **Where:** [ai-backend/app/config/settings.py](ai-backend/app/config/settings.py) decorates `get_settings()` with `functools.lru_cache`, so the settings object is reused in that Python process. The match data services issue SQL queries when called; no Redis client or in-memory result cache is present.
+- **Why:** Reusing parsed settings avoids rebuilding the configuration object. It does not reduce MySQL traffic or model calls.
+
+#### Filtering exists; API pagination does not
+
+- **What it is:** Filtering selects a subset of records; pagination returns a large result in smaller pages.
+- **Where:** SQL services filter match-specific data with `WHERE ... match_id = ?`. Angular's `AppComponent.filteredStats` in [frontend/src/app/app.component.ts](frontend/src/app/app.component.ts) filters the already-loaded stats by team code (`ALL`, `RCB`, or `GT`).
+- **Why:** This is enough for the small seeded match. No list endpoint accepts page/limit/offset or cursor parameters, and no SQL query uses `LIMIT`/`OFFSET`; large datasets would be loaded as full result sets.
+
+#### No explicit transaction workflow
+
+- **What it is:** A transaction groups database changes so they commit together or roll back together (ACID behavior).
+- **Where:** The active API services issue SELECT queries through `db.query()`; no `beginTransaction()`, `COMMIT`, or `ROLLBACK` call exists in the active backend.
+- **Why:** Current endpoints only read data, so they do not need a multi-write transaction. `Promise.all()` runs reads concurrently; it is **not** a transaction and does not provide a consistent snapshot across those reads.
+
+#### Structured retrieval and LLM tool use; no vector database
+
+- **What it is:** Retrieval-augmented generation (RAG) gives a language model selected evidence before it writes an answer. Vector RAG typically stores embeddings and uses similarity search; tool calling is a way for a model to request specific operations.
+- **Where:** [backend/src/services/chat.service.js](backend/src/services/chat.service.js) retrieves the match evidence from MySQL. `python-ai.service.js::createChatContext()` packages it. [ai-backend/app/services/chat_service.py](ai-backend/app/services/chat_service.py) `build_chat_tools()` exposes four in-process evidence tools and `build_chat_graph()` connects them to the model. There is no embedding model, vector index, vector database, or semantic-search service in the active code.
+- **Why:** The assistant can ground a response in structured squad/stat/note/pitch data rather than rely only on model memory. It is best described as structured-context/tool-augmented generation (RAG-like retrieval), not vector search.
+
+### Security & Reliability
+
+#### CORS (browser-origin policy), not authentication
+
+- **What it is:** Cross-Origin Resource Sharing (CORS) tells browsers which web origins may read an API response. It does not identify a user or protect the API from non-browser clients.
+- **Where:** [backend/src/app.js](backend/src/app.js) calls `cors()` with `FRONTEND_URL` or `http://localhost:4200`. [ai-backend/app/main.py](ai-backend/app/main.py) configures `CORSMiddleware` from `settings.allowed_origins`; [ai-backend/app/config/settings.py](ai-backend/app/config/settings.py) defaults to Angular and Node local origins and splits `CORS_ORIGINS`.
+- **Why:** It permits the local Angular page to call the API from a different port. There is no JWT, session, OAuth, or RBAC implementation in the active API; CORS must not be mistaken for access control.
+
+#### Request validation and parameterized SQL
+
+- **What it is:** Input validation checks that a request has the expected types/values before processing. Parameterized SQL binds data separately from the query text, reducing SQL injection risk for those values.
+- **Where:** [backend/src/controllers/ai.controller.js](backend/src/controllers/ai.controller.js) `chat()` checks `match_id`, `conversation_id`, `message`, and `history`. Python Pydantic models in [ai-backend/app/api/schemas/chat_schemas.py](ai-backend/app/api/schemas/chat_schemas.py) and [ai-backend/app/api/schemas/tool_schemas.py](ai-backend/app/api/schemas/tool_schemas.py) validate chat/tool fields and several length/list bounds. MySQL services use `WHERE ... = ?` with `[matchId]`.
+- **Why:** Bad chat payloads and mismatched Python contracts can be rejected before the model or SQL code runs. Validation is uneven: Node validates chat fields more than GET path IDs, `express.json()` has no project-specific size limit, and the Python tool request lists are not all given explicit maximum lengths.
+
+#### Centralized error responses, timeout mapping, and limited provider retries
+
+- **What it is:** Centralized error handling gives failures a consistent HTTP response. A timeout bounds how long a request waits; retrying repeats a failed provider call.
+- **Where:** [backend/src/middleware/error.middleware.js](backend/src/middleware/error.middleware.js) `notFound()` returns 404 and `errorHandler()` logs errors while hiding unexpected 500 details. [backend/src/services/python-ai.service.js](backend/src/services/python-ai.service.js) `callPython()` uses a 5-second default Axios timeout, maps timeouts to 504, connection refusal to 503, and Python 422 to Node 400; `chat()` uses 45 seconds. [ai-backend/app/main.py](ai-backend/app/main.py) handles validation errors and unexpected exceptions. [ai-backend/app/api/routes/chat.py](ai-backend/app/api/routes/chat.py) maps missing model config/provider errors to 503/502. In `chat_service.py::create_chat_model()`, Groq/Gemini model options include `max_retries: 2`.
+- **Why:** The caller gets bounded waits and understandable status codes instead of an unhandled stack trace. There is no general Axios retry, circuit breaker, or durable retry queue; the provider retry setting does not protect every Node→Python call.
+
+#### Environment-based configuration
+
+- **What it is:** Environment variables keep deployment-specific values, such as ports and credentials, out of application logic.
+- **Where:** [backend/src/server.js](backend/src/server.js) loads `backend/.env` with `dotenv`; `db.js` reads `DB_*`; [backend/src/services/python-ai.service.js](backend/src/services/python-ai.service.js) reads `PYTHON_AI_BASE_URL`. Python uses `BaseSettings`/`.env` in [ai-backend/app/config/settings.py](ai-backend/app/config/settings.py), and `chat_service.py` explicitly loads the AI backend `.env` and reads provider keys/models.
+- **Why:** Local development can configure MySQL and the selected AI provider without hardcoding secrets in the source. `.gitignore` excludes `.env` files and the repository includes an AI `.env.example`.
+- **Configuration caveat:** `OLLAMA_TIMEOUT_SECONDS=150` appears in [ai-backend/.env.example](ai-backend/.env.example), but a source search finds no code reading it. `ChatOllama` is currently configured with a 30-second client timeout in `chat_service.py::create_chat_model()`. Changing the example variable alone therefore does not change the runtime timeout.
+
+### Frontend Engineering
+
+#### Single-page application and standalone component
+
+- **What it is:** A Single Page Application (SPA) loads one web document and updates the visible page as data arrives instead of navigating to a new server-rendered page for every button click. A component groups UI markup and behavior into a reusable unit.
+- **Where:** [frontend/src/main.ts](frontend/src/main.ts) calls `bootstrapApplication(AppComponent, appConfig)`. [frontend/src/app/app.component.ts](frontend/src/app/app.component.ts) declares a standalone root component with its template and CSS; [frontend/src/app/app.component.html](frontend/src/app/app.component.html) renders the dashboard/chat.
+- **Why:** The one-page match dashboard can update its panels in response to API results without full page reloads. The current UI is mostly one root component rather than a large hierarchy of feature components.
+
+#### Component-local state with an injectable API service and RxJS
+
+- **What it is:** State is the data the UI remembers while it is open. RxJS `Observable`s represent values that arrive over time, such as an HTTP response.
+- **Where:** `AppComponent` fields (`match`, `squads`, `stats`, `notes`, `pitch`, `chatMessages`, loading/error flags) and handlers `ngOnInit()`, `runFeature()`, and `sendChat()` are in [frontend/src/app/app.component.ts](frontend/src/app/app.component.ts). [frontend/src/app/api.service.ts](frontend/src/app/api.service.ts) is `providedIn: 'root'`, uses `HttpClient`, and returns typed `Observable<ApiResponse<T>>` values. [frontend/src/app/app.config.ts](frontend/src/app/app.config.ts) registers `provideHttpClient()`.
+- **Why:** UI state and API calls are straightforward for a small dashboard. There is no NgRx/global store, no Angular Signals, and the API service itself does not cache or own page state; requests are handled with direct subscriptions.
+
+#### Router is configured but there are no routes
+
+- **What it is:** A router maps a URL path to a page/component. Guards can prevent a route from opening; lazy loading downloads a feature only when needed.
+- **Where:** [frontend/src/app/app.config.ts](frontend/src/app/app.config.ts) calls `provideRouter(routes)`, but [frontend/src/app/app.routes.ts](frontend/src/app/app.routes.ts) exports `routes: Routes = []`.
+- **Why:** The current app has one dashboard and no separate navigable pages, so the router provider is not doing feature navigation. There are no route guards or lazy-loaded route components.
+
+#### No HTTP interceptor
+
+- **What it is:** An HTTP interceptor is a shared hook that can add headers, log requests, or normalize errors for every outgoing HTTP call.
+- **Where:** [frontend/src/app/app.config.ts](frontend/src/app/app.config.ts) only calls `provideHttpClient()`; it does not register interceptor functions/classes. `ApiService` methods make requests directly.
+- **Why:** The current API requires no shared auth header or cross-cutting request behavior. If auth is added, a shared interceptor may be useful for attaching tokens, but it is not implemented now.
+
+### Missing concepts to plan for at 100,000 users
+
+These are recommendations, not claims about existing features. The exact design should follow load tests and product/security requirements.
+
+1. **Identity, authorization, and rate limits:** Add user authentication/authorization and per-user/IP request quotas. This is important both for account/data protection and to prevent a small number of callers from consuming all LLM quota; current routes have no auth middleware or rate limiter.
+2. **Data/API caching and controlled freshness:** Cache the mostly read-only match evidence with explicit invalidation/TTL, and serve static frontend assets through a CDN. Current `lru_cache` only caches Python settings, not query results.
+3. **Database scale controls:** Add server-side pagination for growing result sets, indexes chosen from measured query plans, and plan pool sizes/read replicas against concurrent load. Current result endpoints return whole match lists, and each Node replica would create a pool of up to 10 connections.
+4. **Repeatable horizontal deployment:** Add container/build/deployment definitions, a load balancer or ingress, health/readiness checks, centralized secrets, and autoscaling for the Node/Python processes. The checked-in startup guide runs local processes only; there is no active Docker/Kubernetes deployment configuration.
+5. **Durable async processing and failure isolation for AI:** For slow/high-volume model work, put requests behind a durable queue with job IDs, bounded retries, dead-letter handling, and status polling or streaming. Current chat waits synchronously up to the Node timeout and has no queue, circuit breaker, or durable retry record.
