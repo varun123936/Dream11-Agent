@@ -278,14 +278,14 @@ async function answerChat(request, model) {
 
   let answer;
   let toolsUsed;
-  if (isFantasyTeamRequest(request.message)) {
-    const requiredTools = tools.filter(item =>
-      ['get_match_squads', 'get_player_stats'].includes(item.name)
-    );
-    const result = await answerWithEvidenceFallback(chatModel, request, requiredTools);
-    answer = result.answer;
-    toolsUsed = result.toolsUsed;
-  } else {
+  // if (isFantasyTeamRequest(request.message)) {
+  //   const requiredTools = tools.filter(item =>
+  //     ['get_match_squads', 'get_player_stats'].includes(item.name)
+  //   );
+  //   const result = await answerWithEvidenceFallback(chatModel, request, requiredTools);
+  //   answer = result.answer;
+  //   toolsUsed = result.toolsUsed;
+  // } else {
     const graph = buildChatGraph(tools, chatModel);
     try {
       const result = await graph.invoke(
@@ -303,7 +303,7 @@ async function answerChat(request, model) {
       answer = result.answer;
       toolsUsed = result.toolsUsed;
     }
-  }
+  // }
 
   if (!answer) {
     const error = new Error('The assistant returned an empty answer');
