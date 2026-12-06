@@ -34,6 +34,7 @@ async function askMatchAssistant({ matchId, conversationId, message, history }) 
     )
   });
 
+  console.info('[AI chat] Python tools used:', result.tools_used);
   return result;
 }
 

@@ -9,6 +9,11 @@ from app.api.routes import chat, health, tools
 from app.config.settings import get_settings
 
 
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+)
+
 settings = get_settings()
 
 app = FastAPI(

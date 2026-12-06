@@ -21,6 +21,7 @@ ai-backend\.venv\Scripts\Activate.ps1
 pip install --upgrade pip
 pip install -r ai-backend\requirements.txt
 Copy-Item ai-backend\.env.example ai-backend\.env
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 ## Run

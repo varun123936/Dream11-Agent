@@ -89,13 +89,15 @@ class FakeChatModel:
 
 
 @pytest.mark.asyncio
-async def test_chat_agent_calls_stats_tool_and_returns_evidence_metadata() -> None:
-    result = await answer_chat(build_request(), model=FakeChatModel())
+async def test_chat_agent_calls_stats_tool_and_returns_evidence_metadata(caplog) -> None:
+    with caplog.at_level("INFO", logger=chat_service.__name__):
+        result = await answer_chat(build_request(), model=FakeChatModel())
 
     assert result.conversation_id == "test-conversation"
     assert result.tools_used == ["get_player_stats"]
     assert result.data_types == ["DEMO"]
     assert "520 runs" in result.answer
+    assert "LLM requested tool(s): get_player_stats" in caplog.text
 
 
 class ToolUseFailureModel:
@@ -281,7 +283,7 @@ def test_chat_tool_logs_its_name(caplog) -> None:
     with caplog.at_level("INFO", logger=chat_service.__name__):
         stats_tool.invoke({})
 
-    assert "AI tool called: get_player_stats" in caplog.text
+    assert "Executing AI tool: get_player_stats" in caplog.text
 
 
 def test_chat_endpoint_validates_context_match_id() -> None:

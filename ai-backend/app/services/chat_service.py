@@ -135,7 +135,7 @@ def build_chat_tools(request: ChatRequest) -> list[BaseTool]:
     @tool("get_match_squads")
     def match_squads_evidence() -> str:
         """Retrieve the supplied match details, team squads, roles and availability."""
-        logger.info("AI tool called: get_match_squads")
+        logger.info("Executing AI tool: get_match_squads")
         squad_request = MatchSquadRequest(
             match=request.context.match,
             players=request.context.squads,
@@ -145,7 +145,7 @@ def build_chat_tools(request: ChatRequest) -> list[BaseTool]:
     @tool("get_player_stats")
     def player_stats_evidence() -> str:
         """Retrieve supplied player performance statistics and recent fantasy points."""
-        logger.info("AI tool called: get_player_stats")
+        logger.info("Executing AI tool: get_player_stats")
         stats_request = PlayerStatsRequest(
             match_id=request.match_id,
             players=request.context.player_stats,
@@ -155,7 +155,7 @@ def build_chat_tools(request: ChatRequest) -> list[BaseTool]:
     @tool("search_form")
     def scouting_evidence() -> str:
         """Retrieve supplied scouting and form notes, including source and demo labels."""
-        logger.info("AI tool called: search_form")
+        logger.info("Executing AI tool: search_form")
         notes_request = SearchFormRequest(
             match_id=request.match_id,
             scouting_notes=request.context.scouting_notes,
@@ -165,7 +165,7 @@ def build_chat_tools(request: ChatRequest) -> list[BaseTool]:
     @tool("get_pitch_report")
     def pitch_evidence() -> str:
         """Retrieve the supplied pitch report, or report that none was supplied."""
-        logger.info("AI tool called: get_pitch_report")
+        logger.info("Executing AI tool: get_pitch_report")
         report = request.context.pitch_report
         if report is None:
             return _json_text({"match_id": request.match_id, "pitch_report": None})
@@ -192,6 +192,15 @@ def build_chat_graph(request: ChatRequest, model: Any) -> Any:
         fallback_messages: list[BaseMessage] = []
         try:
             response = await model_with_tools.ainvoke(messages)
+            requested_tools = [
+                call["name"]
+                for call in response.tool_calls
+                if isinstance(call.get("name"), str)
+            ]
+            if requested_tools:
+                logger.info("LLM requested tool(s): %s", ", ".join(requested_tools))
+            else:
+                logger.info("LLM returned a final answer without requesting tools")
         except APIStatusError as exc:
             if _provider_error_code(exc) != "tool_use_failed":
                 raise
